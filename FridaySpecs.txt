@@ -1,0 +1,801 @@
+😂 Okay macha. **This is the architecture I'd actually build for FRIDAY V0**, given your constraints: open model, free/near-free infrastructure, only 2 scheduled jobs/day, ~2–3 voice interactions/day, and no unnecessary always-on compute.
+
+# FRIDAY — Complete V0 Architecture
+
+```text
+                         ┌──────────────────────────┐
+                         │       KEERTIVAAS         │
+                         │                          │
+                         │  📱 Voice / Text         │
+                         │  📧 Morning / Evening    │
+                         └────────────┬─────────────┘
+                                      │
+                         ┌────────────▼────────────┐
+                         │      FRIDAY API         │
+                         │      Cloud Run CPU       │
+                         │                          │
+                         │  Auth / Router / API     │
+                         └────────────┬─────────────┘
+                                      │
+                         ┌────────────▼────────────┐
+                         │     AGENT ORCHESTRATOR   │
+                         │                          │
+                         │  Intent → Plan → Execute │
+                         └────────────┬────────────┘
+                                      │
+              ┌───────────────────────┼────────────────────────┐
+              │                       │                        │
+              ▼                       ▼                        ▼
+      ┌──────────────┐       ┌──────────────┐        ┌──────────────┐
+      │ News Agent   │       │ Market Agent │        │ AI/Tech Agent│
+      │              │       │              │        │              │
+      │ World        │       │ India        │        │ LLMs         │
+      │ India        │       │ US           │        │ Agents       │
+      │ Tamil Nadu   │       │ Portfolio    │        │ Research     │
+      └──────┬───────┘       └──────┬───────┘        └──────┬───────┘
+             │                      │                       │
+             └──────────────────────┼───────────────────────┘
+                                    ▼
+                         ┌────────────────────────┐
+                         │      TOOL LAYER        │
+                         │                        │
+                         │ Web Search             │
+                         │ News/RSS               │
+                         │ Market APIs            │
+                         │ Weather API             │
+                         │ Official sources       │
+                         └───────────┬────────────┘
+                                     │
+                                     ▼
+                         ┌────────────────────────┐
+                         │   RELEVANCE ENGINE     │
+                         │                        │
+                         │ Importance             │
+                         │ User interest          │
+                         │ Novelty                │
+                         │ Recency                │
+                         │ Confidence             │
+                         │ Deduplication          │
+                         └───────────┬────────────┘
+                                     │
+                                     ▼
+                         ┌────────────────────────┐
+                         │  RESEARCH / SYNTHESIS  │
+                         │                        │
+                         │ Cross-check sources    │
+                         │ Fact vs claim          │
+                         │ Summarize              │
+                         │ "Why it matters"       │
+                         └───────────┬────────────┘
+                                     │
+                    ┌────────────────┴────────────────┐
+                    │                                 │
+                    ▼                                 ▼
+          ┌──────────────────┐              ┌──────────────────┐
+          │ OPEN MODEL       │              │ MEMORY / DB      │
+          │ Hugging Face     │              │                  │
+          │ hosted inference │              │ Preferences      │
+          │                  │              │ Past briefings   │
+          │ GPU = THEIR GPU  │              │ Watchlists       │
+          └──────────────────┘              │ State            │
+                                            └──────────────────┘
+                    │
+                    ▼
+          ┌─────────────────────────────┐
+          │       OUTPUT LAYER          │
+          │                             │
+          │ Email                       │
+          │ Voice response              │
+          │ Text response               │
+          └─────────────────────────────┘
+```
+
+## 1. The actual hosting
+
+### Cloud Run = FRIDAY's home
+
+We put the **FRIDAY application itself** on a serverless CPU service.
+
+It doesn't need to run continuously.
+
+When nothing is happening:
+
+> **FRIDAY = asleep**
+
+At 9 AM:
+
+> Scheduler → wakes FRIDAY → does work → sends email → goes back to sleep.
+
+At 7 PM:
+
+> Scheduler → wakes FRIDAY → does work → sends email → goes back to sleep.
+
+When you say:
+
+> **"FRIDAY, what's happening in AI?"**
+
+your request wakes the backend, it does the work, responds, and goes idle again.
+
+So there's no 24/7 VM.
+
+---
+
+# 2. Scheduler
+
+We have **two recurring scheduled jobs**:
+
+```text
+09:00 IST → Morning Brief
+19:00 IST → Evening Brief
+```
+
+Not 60 separate jobs.
+
+They're recurring schedules, so they execute roughly:
+
+**2 × 30 = ~60 executions/month.**
+
+The scheduler simply sends:
+
+```text
+POST /jobs/morning-brief
+```
+
+or
+
+```text
+POST /jobs/evening-brief
+```
+
+to FRIDAY.
+
+---
+
+# 3. FRIDAY API
+
+This is the entry point.
+
+Something like:
+
+```text
+/api/chat
+/api/voice
+/api/jobs/morning
+/api/jobs/evening
+/api/research
+```
+
+The API doesn't itself contain all the intelligence.
+
+Its job is basically:
+
+> **Receive → authenticate → route → execute → return**
+
+---
+
+# 4. Agent Orchestrator
+
+This is the actual brain of the application.
+
+Suppose you say:
+
+> "What's happening in AI today?"
+
+FRIDAY determines:
+
+```text
+Intent = AI news
+Depth = normal
+Time range = today
+Need web search = yes
+Need memory = maybe
+Output = conversational
+```
+
+Then it invokes the appropriate tools/agents.
+
+For:
+
+> "Why did the market fall today?"
+
+it might do:
+
+```text
+Market Agent
+    ↓
+Market data
+    ↓
+News search
+    ↓
+Company/sector news
+    ↓
+Macro news
+    ↓
+Cross-check
+    ↓
+Synthesis
+```
+
+---
+
+# 5. Specialized agents
+
+We're **not building one giant FRIDAY agent**.
+
+We'll have modules:
+
+### 🌍 News Agent
+
+* World
+* Geopolitics
+* India
+* Tamil Nadu
+* Chennai
+
+### 📈 Market Agent
+
+* NSE/BSE
+* US markets
+* ETFs
+* Watchlist
+* Portfolio context
+* Earnings
+* Corporate announcements
+
+### 🤖 AI Agent
+
+* OpenAI
+* Google
+* Anthropic
+* Meta
+* NVIDIA
+* open-source models
+* papers
+* agents
+* developer tools
+
+### 💻 Tech Agent
+
+* Software engineering
+* Cloud
+* Cybersecurity
+* Hardware
+* Gaming
+* Consumer tech
+
+### 🌦 Weather Agent
+
+* Chennai
+* rain
+* temperature
+* warnings
+* commute relevance
+
+Later:
+
+### 🔬 Research Agent
+
+For:
+
+> "FRIDAY, investigate this properly."
+
+---
+
+# 6. Tool layer
+
+Agents don't magically know what's happening today.
+
+They call tools.
+
+```text
+Web search
+RSS
+News APIs
+Market APIs
+Weather API
+Official government sources
+Company announcements
+Academic sources
+```
+
+The important architectural rule:
+
+**The model decides what to look for.
+The tools retrieve the actual information.**
+
+That prevents FRIDAY from relying on stale model knowledge for current events.
+
+---
+
+# 7. Relevance Engine
+
+This is actually one of the **most important parts** of your FRIDAY.
+
+Imagine it retrieves:
+
+**100 things happened today.**
+
+We don't want:
+
+> "Here are 100 headlines 🤓"
+
+We want:
+
+> **"These 6 matter to you."**
+
+So every item gets something like:
+
+```text
+importance
++ user_interest
++ novelty
++ recency
++ confidence
++ personal_relevance
+```
+
+Then:
+
+```text
+100 retrieved
+      ↓
+duplicate removal
+      ↓
+low-value filtering
+      ↓
+relevance ranking
+      ↓
+~10 candidates
+      ↓
+~5–8 final stories
+```
+
+That's what makes FRIDAY different from a glorified RSS reader.
+
+---
+
+# 8. Research/Synthesis layer
+
+This sits after retrieval.
+
+It takes:
+
+```text
+Source A
+Source B
+Source C
+Official source
+Market data
+```
+
+and determines:
+
+### What is confirmed?
+
+### What is merely claimed?
+
+### Are sources disagreeing?
+
+### What actually changed?
+
+### Why does it matter?
+
+### Does Keertivaas actually need to know?
+
+Then produces the final briefing.
+
+---
+
+# 9. Open model
+
+Here's where your **Hugging Face idea** comes in.
+
+We don't host the model ourselves.
+
+```text
+FRIDAY CPU
+    │
+    │ API request
+    ▼
+Hugging Face inference
+    │
+    ▼
+Open-weight model
+    │
+    ▼
+Their GPU
+    │
+    ▼
+Response
+```
+
+So we aren't paying for:
+
+> GPU sitting there 24/7
+
+We're using **inference-on-demand**.
+
+We can start with a model that is good enough for:
+
+* classification
+* routing
+* summarization
+* synthesis
+* conversational responses
+
+Then benchmark it.
+
+If it's inadequate, swap the model.
+
+**The rest of FRIDAY shouldn't care which model is underneath.**
+
+That's important.
+
+---
+
+# 10. Memory / Database
+
+FRIDAY needs persistent state.
+
+Not local Antigravity files.
+
+Something like:
+
+```text
+User Profile
+├── interests
+├── preferences
+├── locations
+├── briefing preferences
+└── communication preferences
+
+Watchlists
+├── India
+├── US
+└── AI/Tech
+
+System State
+├── last morning briefing
+├── last evening briefing
+├── last retrieved articles
+├── processed article IDs
+└── delivery status
+```
+
+This allows FRIDAY to know:
+
+> "I already told you this at 9 AM."
+
+So the evening briefing can specifically answer:
+
+> **"What changed since this morning?"**
+
+---
+
+# 11. Deduplication
+
+Very important for news.
+
+Suppose:
+
+```text
+Reuters → Story A
+ET → Story A
+The Hindu → Story A
+Bloomberg → Story A
+```
+
+FRIDAY shouldn't give you four stories.
+
+It identifies:
+
+```text
+Underlying event = SAME
+```
+
+and creates:
+
+> **One story + multiple sources.**
+
+---
+
+# 12. Morning Brief
+
+At 9 AM:
+
+```text
+Scheduler
+   ↓
+FRIDAY
+   ↓
+Retrieve overnight developments
+   ↓
+World
+India
+Tamil Nadu
+Weather
+Markets
+AI/LLM
+Tech
+   ↓
+Deduplicate
+   ↓
+Rank
+   ↓
+Synthesize
+   ↓
+Email
+```
+
+Target:
+
+**3–7 minutes reading.**
+
+---
+
+# 13. Evening Brief
+
+At 7 PM, the logic is slightly different.
+
+It doesn't simply repeat the morning job.
+
+It asks:
+
+> **"What materially changed since 9 AM?"**
+
+So:
+
+```text
+Morning state
+      +
+Current state
+      ↓
+Difference detection
+      ↓
+What's new?
+      ↓
+What's important?
+      ↓
+Evening Brief
+```
+
+That's much more useful.
+
+---
+
+# 14. Voice
+
+Your 2–3 daily voice interactions would enter through:
+
+```text
+Phone / browser
+      ↓
+Speech → Text
+      ↓
+FRIDAY API
+      ↓
+Orchestrator
+      ↓
+Tools / Model
+      ↓
+Response
+      ↓
+Text → Speech
+      ↓
+Your ears
+```
+
+We don't need a permanent voice server running.
+
+---
+
+# 15. Email
+
+Email is an **output**, not the core system.
+
+FRIDAY generates:
+
+```text
+Morning Brief
+```
+
+or
+
+```text
+Evening Brief
+```
+
+and sends it through an email provider.
+
+It also records:
+
+```text
+job_id
+started_at
+completed_at
+email_sent
+status
+error
+```
+
+So eventually you can see:
+
+```text
+23 Sep
+09:00 ✓ Morning Brief
+19:00 ✓ Evening Brief
+```
+
+---
+
+# 16. Error handling
+
+This is important because FRIDAY is supposed to run unattended.
+
+If:
+
+```text
+Weather API ❌
+```
+
+FRIDAY doesn't invent weather.
+
+It says internally:
+
+```text
+Weather unavailable
+```
+
+and continues with the rest.
+
+If:
+
+```text
+Hugging Face ❌
+```
+
+retry.
+
+If:
+
+```text
+Email ❌
+```
+
+retry and log failure.
+
+If a source can't be verified:
+
+> **Don't fabricate it.**
+
+That's a hard FRIDAY rule.
+
+---
+
+# 17. Antigravity's role
+
+This is where we separate **development from production**.
+
+### Your PC
+
+```text
+Google Antigravity
+        ↓
+Develop FRIDAY
+        ↓
+Test agents
+        ↓
+Test prompts
+        ↓
+Test tools
+        ↓
+Deploy
+```
+
+### Production
+
+```text
+Cloud
+   ↓
+FRIDAY backend
+   ↓
+Scheduler
+   ↓
+Database
+   ↓
+Inference API
+```
+
+Your gaming PC **doesn't need to be switched on** for the 9 AM/7 PM briefs.
+
+That's crucial.
+
+---
+
+# 18. Security
+
+We'll keep secrets outside the code:
+
+```text
+HF API key
+Weather API key
+Market API key
+Email credentials
+Database credentials
+```
+
+→ secret manager/environment variables.
+
+And permissions are separated.
+
+FRIDAY V0 doesn't get:
+
+> "Full access to Keertivaas's computer."
+
+😂
+
+---
+
+# 19. The final V0 stack
+
+I'd keep it roughly this simple:
+
+```text
+                 FRIDAY
+                   │
+          ┌────────┴────────┐
+          │                 │
+       Scheduled          Voice/Text
+        9 AM/7 PM             │
+          │                   │
+          └────────┬──────────┘
+                   ▼
+              Cloud Run
+                CPU
+                   │
+             Orchestrator
+                   │
+       ┌───────────┼───────────┐
+       ▼           ▼           ▼
+    News       Markets       AI/Tech
+       │           │           │
+       └───────────┼───────────┘
+                   ▼
+              Tool Layer
+                   │
+        ┌──────────┼──────────┐
+        ▼          ▼          ▼
+       Web       APIs      Weather
+                   │
+                   ▼
+            Relevance Engine
+                   │
+                   ▼
+             Synthesis LLM
+                   │
+          Hugging Face GPU
+                   │
+                   ▼
+              FRIDAY Output
+             /            \
+          Email          Voice
+                   │
+                   ▼
+             Memory / DB
+```
+
+### And the cost philosophy:
+
+**CPU:** free tier
+**Scheduler:** free tier
+**DB:** free tier
+**Storage:** free tier
+**Email:** free tier
+**Open model:** free inference quota
+**GPU:** **not ours** 😂
+
+So the initial FRIDAY isn't some giant AI infrastructure project.
+
+It's essentially a **small serverless orchestration system whose expensive computation is outsourced to an open-model inference provider only when needed.**
+
+And that is *exactly* appropriate for the usage pattern you described: **two serious information jobs a day + a handful of conversational requests.**

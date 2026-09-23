@@ -1,0 +1,8 @@
+"""
+FRIDAY 2.0 - Research and Synthesis Layer
+"""
+
+from .synthesizer import BriefingSynthesizer
+from .difference_engine import DifferenceEngine
+
+__all__ = ["BriefingSynthesizer", "DifferenceEngine"]

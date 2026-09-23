@@ -1,0 +1,158 @@
+# F.R.I.D.A.Y. 2.0 — Autonomous Personal Intelligence System
+> Built for **Keertivaas** based on the architectural specifications in `FridaySpecs.txt`.
+
+FRIDAY is an autonomous, serverless-ready personal intelligence core that runs on free/near-free infrastructure. It combines specialized agents, live multi-source feeds, a multi-signal relevance engine, difference-detection synthesis, voice & text interaction, persistent SQLite memory, and a futuristic sci-fi HUD web dashboard.
+
+---
+
+## Key Features
+
+1. **Autonomous Scheduled Intelligence (2 Jobs/Day)**:
+   - **09:00 IST Morning Brief**: Ingests overnight developments across World, India, Tamil Nadu/Chennai, Markets, and AI/Tech. Integrates real-time Chennai weather and commute advisory.
+   - **19:00 IST Evening Diff Brief**: Employs the **Difference Engine** to detect what materially changed since 09:00 IST, market closing deltas, and evening updates.
+2. **Specialized Agent Mesh**:
+   - 🌍 **News Agent**: Monitors global, national, and Tamil Nadu/Chennai regional developments.
+   - 📈 **Market Agent**: Live quotes and movement analysis for NSE/BSE (NIFTY 50, SENSEX, TCS, Infosys, Reliance) and US markets (S&P 500, NASDAQ, NVIDIA, Apple, Microsoft).
+   - 🤖 **AI & Tech Agent**: Tracks frontier AI labs (OpenAI, Anthropic, Google DeepMind, Meta), open-weight models (Llama, DeepSeek, Qwen), reasoning agents, and dev tools.
+   - 🌤 **Weather Agent**: Real-time Chennai weather, precipitation probabilities, and commute advisories via Open-Meteo.
+   - 🔬 **Research Agent**: Deep investigation agent that cross-checks sources, separates verified facts from claims, and compiles structured analytical briefs.
+   - 🧠 **Agent Orchestrator**: Parses natural user intent and dispatches to specialized agents.
+3. **Relevance Engine & Story Deduplication**:
+   - Identifies when multiple newsrooms (e.g. Reuters, The Hindu, BBC) report on the same underlying event and merges them into a single cross-verified story with multiple citations.
+   - Implements the multi-signal ranking formula:
+     $$\text{Score} = \text{Importance} + \text{UserInterest} + \text{Novelty} + \text{Recency} + \text{Confidence} + \text{PersonalRelevance}$$
+   - Filters out clickbait and fluff to deliver 5–8 high-impact stories with actionable "Why It Matters" breakdowns.
+4. **Open-Model Inference on Demand**:
+   - Hugging Face Inference API client (`meta-llama/Llama-3.2-3B-Instruct` / `Qwen/Qwen2.5-7B-Instruct`).
+   - Resilient built-in heuristic synthesis fallback ensures FRIDAY operates 100% reliably offline or without API keys.
+5. **Multi-Modal Output Layer**:
+   - **Voice**: In-browser Web Speech API and local Text-to-Speech via `pyttsx3` with female voice profile.
+   - **Email**: Responsive HTML briefings sent via SMTP or archived in local SQLite outbox.
+   - **Cyber-HUD Web Dashboard**: Sci-fi Iron Man HUD interface with glowing telemetry ribbons, live weather card, visual orb visualizer, and briefing modal viewer.
+
+---
+
+## Directory Layout
+
+```text
+Friday 2.0/
+├── friday/
+│   ├── config.py              # Configuration, IST timezone, watchlists, RSS feeds
+│   ├── app.py                 # Flask REST API server & Cloud Run entrypoint
+│   ├── cli.py                 # Interactive terminal interface & job triggers
+│   ├── memory/                # SQLite engine, profile, state & diff tracking
+│   │   ├── db.py
+│   │   ├── profile.py
+│   │   └── state.py
+│   ├── tools/                 # Weather, Market, News RSS, Web Search tools
+│   │   ├── weather.py
+│   │   ├── market.py
+│   │   ├── news_feeds.py
+│   │   └── web_search.py
+│   ├── agents/                # Orchestrator & specialized agents
+│   │   ├── orchestrator.py
+│   │   ├── news_agent.py
+│   │   ├── market_agent.py
+│   │   ├── ai_tech_agent.py
+│   │   ├── weather_agent.py
+│   │   └── research_agent.py
+│   ├── relevance/             # Deduplication & multi-signal ranker
+│   │   ├── deduplicator.py
+│   │   └── ranker.py
+│   ├── synthesis/             # Briefing synthesizer & Difference Engine
+│   │   ├── synthesizer.py
+│   │   └── difference_engine.py
+│   ├── llm/                   # Hugging Face client & system prompts
+│   │   ├── client.py
+│   │   └── prompts.py
+│   ├── outputs/               # SMTP email dispatcher & pyttsx3 voice engine
+│   │   ├── email_service.py
+│   │   └── voice_engine.py
+│   ├── scheduler/             # 09:00 & 19:00 IST background runner
+│   │   └── runner.py
+│   └── web/                   # Cyber-HUD dashboard templates & static assets
+│       ├── templates/index.html
+│       └── static/css/style.css, js/app.js
+├── run_friday.py              # Local server launcher
+├── Dockerfile                 # Cloud Run CPU container definition
+├── requirements.txt           # Python dependencies
+└── .env.example               # Environment variables template
+```
+
+---
+
+## Quick Start (Local Run)
+
+### 1. Start the Cyber-HUD Dashboard
+```powershell
+python run_friday.py
+```
+Open **`http://localhost:5000`** in your browser to access the full holographic control interface.
+
+### 2. Run via CLI
+```powershell
+# Interactive voice/text terminal:
+python -m friday.cli
+
+# Trigger 09:00 IST Morning Briefing:
+python -m friday.cli morning
+
+# Trigger 19:00 IST Evening Difference Briefing:
+python -m friday.cli evening
+
+# Ask an ad-hoc question:
+python -m friday.cli ask "What is happening in AI today?"
+```
+
+---
+
+## API Endpoints
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/` | `GET` | Futuristic Web HUD Dashboard |
+| `/api/chat` | `POST` | Conversational query (`{"query": "..."}`) |
+| `/api/voice` | `POST` | Voice transcript input |
+| `/jobs/morning-brief` | `POST` | Cloud Scheduler trigger for Morning Brief |
+| `/jobs/evening-brief` | `POST` | Cloud Scheduler trigger for Evening Brief |
+| `/api/research` | `POST` | Deep investigative research on a topic |
+| `/api/telemetry/weather` | `GET` | Real-time Chennai weather & commute advisory |
+| `/api/telemetry/market` | `GET` | Live Indian & US market watchlist quotes |
+| `/api/briefings` | `GET` | List past briefings history |
+| `/api/briefings/<id>` | `GET` | View briefing details and HTML render |
+
+---
+
+## Cloud Run Deployment (Serverless Production)
+
+1. Build & submit container:
+   ```bash
+   gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/friday:v2
+   ```
+2. Deploy to Cloud Run CPU (scales to zero when idle):
+   ```bash
+   gcloud run deploy friday \
+     --image gcr.io/YOUR_PROJECT_ID/friday:v2 \
+     --platform managed \
+     --region asia-south1 \
+     --memory 512Mi \
+     --cpu 1 \
+     --allow-unauthenticated
+   ```
+3. Set up Google Cloud Scheduler for the 2 daily jobs:
+   - **Morning Brief (09:00 IST)**:
+     ```bash
+     gcloud scheduler jobs create http friday-morning-brief \
+       --schedule="0 9 * * *" \
+       --time-zone="Asia/Kolkata" \
+       --uri="https://YOUR_CLOUD_RUN_URL/jobs/morning-brief" \
+       --http-method=POST
+     ```
+   - **Evening Diff Brief (19:00 IST)**:
+     ```bash
+     gcloud scheduler jobs create http friday-evening-brief \
+       --schedule="0 19 * * *" \
+       --time-zone="Asia/Kolkata" \
+       --uri="https://YOUR_CLOUD_RUN_URL/jobs/evening-brief" \
+       --http-method=POST
+     ```

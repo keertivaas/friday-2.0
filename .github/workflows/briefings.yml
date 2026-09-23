@@ -1,0 +1,49 @@
+name: FRIDAY 2.0 Autonomous Briefing Dispatcher
+
+on:
+  schedule:
+    # 09:00 IST (03:30 UTC)
+    - cron: '30 3 * * *'
+    # 19:00 IST (13:30 UTC)
+    - cron: '30 13 * * *'
+  workflow_dispatch: # Allows manual trigger from GitHub web UI
+
+jobs:
+  run-briefing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Execute Scheduled Briefing
+        env:
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_HOST: smtp.gmail.com
+          SMTP_PORT: 587
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python -c "
+          from friday.config import get_ist_now
+          from friday.agents.orchestrator import AgentOrchestrator
+          now = get_ist_now()
+          hour = now.hour
+          print(f'Current IST Hour: {hour}')
+          if hour < 14:
+              print('Triggering 09:00 IST Morning Briefing...')
+              AgentOrchestrator.run_morning_brief()
+          else:
+              print('Triggering 19:00 IST Evening Diff Briefing...')
+              AgentOrchestrator.run_evening_brief()
+          "

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FRIDAY 2.0 // Executive Intelligence Matrix</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="cyber-hud">
+    <!-- Background Grid & Glows -->
+    <div class="hud-grid-overlay"></div>
+    <div class="glow-orb orb-primary"></div>
+    <div class="glow-orb orb-secondary"></div>
+
+    <div class="hud-container">
+        <!-- Top Status Bar -->
+        <header class="hud-header">
+            <div class="header-branding">
+                <div class="status-indicator-ring">
+                    <div class="status-dot"></div>
+                </div>
+                <div>
+                    <h1 class="hud-title">F.R.I.D.A.Y. <span class="version-tag">V2.0</span></h1>
+                    <div class="hud-subtitle">Personal Autonomous Intelligence Core • {{ user_name }}</div>
+                </div>
+            </div>
+
+            <!-- Market Ticker Ribbon -->
+            <div class="header-telemetry" id="marketRibbon">
+                <div class="ticker-loading">INITIALIZING MARKET TELEMETRY...</div>
+            </div>
+
+            <div class="header-clock">
+                <div class="ist-time" id="currentTime">{{ now_ist }}</div>
+                <div class="status-badge" id="systemStatusBadge">SYSTEM ONLINE [IST]</div>
+            </div>
+        </header>
+
+        <!-- Main HUD Grid -->
+        <main class="hud-main-grid">
+            <!-- Left Panel: Telemetry & Schedule -->
+            <aside class="hud-sidebar">
+                <!-- Weather & Commute Card -->
+                <section class="hud-card weather-card">
+                    <div class="card-header">
+                        <span class="card-icon">🌤</span>
+                        <h2 class="card-title">CHENNAI TELEMETRY</h2>
+                        <span class="live-pill">LIVE</span>
+                    </div>
+                    <div class="weather-body" id="weatherWidget">
+                        <div class="weather-temp-row">
+                            <span class="temp-val" id="weatherTemp">--°C</span>
+                            <div class="weather-meta">
+                                <span class="weather-cond" id="weatherCond">Fetching data...</span>
+                                <span class="weather-feels" id="weatherFeels">Feels like: --°C</span>
+                            </div>
+                        </div>
+                        <div class="weather-details-grid">
+                            <div class="detail-item">
+                                <span class="d-label">RAIN PROB</span>
+                                <span class="d-val" id="weatherRain">--%</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="d-label">HUMIDITY</span>
+                                <span class="d-val" id="weatherHum">--%</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="d-label">WIND</span>
+                                <span class="d-val" id="weatherWind">-- km/h</span>
+                            </div>
+                        </div>
+                        <div class="commute-alert" id="weatherAdvisory">
+                            Analyzing commute safety...
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Scheduled Briefing Controls -->
+                <section class="hud-card jobs-card">
+                    <div class="card-header">
+                        <span class="card-icon">⚡</span>
+                        <h2 class="card-title">SCHEDULED BRIEFINGS</h2>
+                        <span class="card-meta">2 JOBS / DAY</span>
+                    </div>
+                    <div class="jobs-controls">
+                        <!-- Morning Brief -->
+                        <div class="job-item">
+                            <div class="job-info">
+                                <div class="job-title-row">
+                                    <span class="job-time">09:00 IST</span>
+                                    <span class="job-name">Morning Brief</span>
+                                </div>
+                                <div class="job-desc">Overnight setup, Chennai commute, markets & top news.</div>
+                            </div>
+                            <button class="btn btn-action" id="btnMorningBrief" onclick="triggerBriefing('morning')">
+                                <span class="btn-glow"></span>
+                                <span class="btn-text">RUN NOW</span>
+                            </button>
+                        </div>
+
+                        <!-- Evening Brief -->
+                        <div class="job-item">
+                            <div class="job-info">
+                                <div class="job-title-row">
+                                    <span class="job-time">19:00 IST</span>
+                                    <span class="job-name">Evening Diff Brief</span>
+                                </div>
+                                <div class="job-desc">Difference detection: what materially changed since 9 AM.</div>
+                            </div>
+                            <button class="btn btn-action btn-amber" id="btnEveningBrief" onclick="triggerBriefing('evening')">
+                                <span class="btn-glow"></span>
+                                <span class="btn-text">RUN DIFF</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- System Logs / History -->
+                <section class="hud-card logs-card">
+                    <div class="card-header">
+                        <span class="card-icon">🛰</span>
+                        <h2 class="card-title">JOB DISPATCH LOGS</h2>
+                    </div>
+                    <div class="logs-container" id="jobLogsContainer">
+                        {% for log in job_logs %}
+                        <div class="log-entry {{ log.status }}">
+                            <span class="log-time">{{ log.started_at[11:16] }}</span>
+                            <span class="log-job">{{ log.job_name }}</span>
+                            <span class="log-badge {{ log.status }}">{{ log.status }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            </aside>
+
+            <!-- Center Panel: AI Voice / Chat Terminal -->
+            <section class="hud-center">
+                <div class="hud-card terminal-card">
+                    <!-- HUD Terminal Header -->
+                    <div class="terminal-header">
+                        <div class="agent-mesh-status">
+                            <span class="mesh-node active" title="News Agent">NEWS</span>
+                            <span class="mesh-node active" title="Market Agent">MARKETS</span>
+                            <span class="mesh-node active" title="AI & Tech Agent">AI/TECH</span>
+                            <span class="mesh-node active" title="Weather Agent">WEATHER</span>
+                            <span class="mesh-node active" title="Research Agent">RESEARCH</span>
+                            <span class="mesh-node active" title="Relevance Engine">RELEVANCE</span>
+                        </div>
+                        <div class="voice-toggle-wrapper">
+                            <label class="switch-label" title="Enable Voice Speech Output">
+                                <span class="switch-text">VOICE</span>
+                                <input type="checkbox" id="voiceToggle" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Holographic Visualizer Orb -->
+                    <div class="hud-orb-wrapper">
+                        <div class="hologram-ring outer-ring"></div>
+                        <div class="hologram-ring inner-ring"></div>
+                        <div class="hologram-orb" id="hologramOrb">
+                            <div class="orb-core"></div>
+                            <div class="orb-pulse"></div>
+                        </div>
+                        <div class="orb-status-text" id="orbStatus">FRIDAY STANDBY • AWAITING INPUT</div>
+                    </div>
+
+                    <!-- Chat Message Stream -->
+                    <div class="chat-stream" id="chatStream">
+                        <div class="chat-msg msg-friday">
+                            <div class="msg-author">FRIDAY</div>
+                            <div class="msg-content">
+                                Good evening Keertivaas. All specialized agents are synchronized. 
+                                Chennai telemetry is nominal, Indian and US market feeds are live, and scheduled briefing jobs are ready on demand. How can I assist you?
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Suggestions -->
+                    <div class="quick-chips">
+                        <button class="chip" onclick="sendQuickQuery('What\'s happening in AI today?')">🤖 AI Developments Today</button>
+                        <button class="chip" onclick="sendQuickQuery('Why did the market move today?')">📈 Market Movement</button>
+                        <button class="chip" onclick="sendQuickQuery('What is the weather and commute in Chennai?')">🌤 Chennai Commute</button>
+                        <button class="chip" onclick="sendQuickQuery('Investigate DeepSeek-V3 architecture')">🔬 Deep Dive DeepSeek</button>
+                    </div>
+
+                    <!-- Input Controls -->
+                    <div class="terminal-input-bar">
+                        <button class="btn btn-mic" id="btnMic" onclick="toggleSpeechRecognition()" title="Voice Input (Speech-to-Text)">
+                            <svg class="mic-icon" viewBox="0 0 24 24" width="20" height="20">
+                                <path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                                <path fill="currentColor" d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                            </svg>
+                        </button>
+                        <input type="text" id="queryInput" class="hud-input" placeholder="Speak or type a command for FRIDAY..." autocomplete="off">
+                        <button class="btn btn-send" id="btnSend" onclick="submitQuery()">
+                            <svg viewBox="0 0 24 24" width="18" height="18">
+                                <path fill="currentColor" d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Briefing Viewer & Archive -->
+            <aside class="hud-sidebar hud-sidebar-right">
+                <section class="hud-card briefings-archive-card">
+                    <div class="card-header">
+                        <span class="card-icon">📂</span>
+                        <h2 class="card-title">RECENT BRIEFINGS</h2>
+                    </div>
+                    <div class="briefings-list" id="briefingsList">
+                        {% for b in briefings %}
+                        <div class="briefing-card-item {{ b.type }}" onclick="openBriefingModal('{{ b.id }}')">
+                            <div class="b-type-badge {{ b.type }}">{{ b.type|upper }}</div>
+                            <div class="b-title">{{ b.title }}</div>
+                            <div class="b-time">{{ b.created_at[:16] }}</div>
+                        </div>
+                        {% else %}
+                        <div class="empty-state">No briefings generated yet. Run Morning or Evening brief.</div>
+                        {% endfor %}
+                    </div>
+                </section>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Briefing Modal Viewer -->
+    <div class="hud-modal" id="briefingModal">
+        <div class="modal-backdrop" onclick="closeBriefingModal()"></div>
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modalTitle">Intelligence Briefing</h3>
+                <button class="btn-close" onclick="closeBriefingModal()">✕</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <div class="modal-loading">Loading briefing package...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio Element for Speech playback -->
+    <audio id="ttsAudio" style="display:none;"></audio>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

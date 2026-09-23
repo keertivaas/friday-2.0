@@ -1,0 +1,117 @@
+"""
+FRIDAY 2.0 - Configuration Module
+"""
+
+import os
+from pathlib import Path
+from datetime import datetime
+import pytz
+
+# Paths
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
+DB_PATH = DATA_DIR / "friday.db"
+
+# Load .env file if present
+ENV_PATH = BASE_DIR / ".env"
+if ENV_PATH.exists():
+    with open(ENV_PATH, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+# User Profile
+USER_NAME = os.getenv("USER_NAME", "Keertivaas")
+USER_LOCATION = os.getenv("USER_LOCATION", "Chennai, Tamil Nadu")
+USER_LATITUDE = float(os.getenv("USER_LATITUDE", "13.0827"))
+USER_LONGITUDE = float(os.getenv("USER_LONGITUDE", "80.2707"))
+TIMEZONE_NAME = os.getenv("USER_TIMEZONE", "Asia/Kolkata")
+TIMEZONE = pytz.timezone(TIMEZONE_NAME)
+
+def get_ist_now() -> datetime:
+    """Returns the current datetime in IST."""
+    return datetime.now(TIMEZONE)
+
+# Server & Deployment
+PORT = int(os.getenv("PORT", "5000"))
+HOST = os.getenv("HOST", "0.0.0.0")
+DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+
+# Inference / Open Model (Hugging Face)
+HF_TOKEN = os.getenv("HF_TOKEN", "")
+HF_MODEL = os.getenv("HF_MODEL", "meta-llama/Llama-3.2-3B-Instruct")
+HF_API_URL = f"https://api-inference.huggingface.co/models/{HF_MODEL}"
+HF_FALLBACK_MODELS = [
+    "Qwen/Qwen2.5-7B-Instruct",
+    "mistralai/Mistral-7B-Instruct-v0.3",
+    "google/gemma-2-2b-it"
+]
+
+# Email / Notification
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASS = os.getenv("SMTP_PASS", "")
+NOTIFICATION_EMAIL = os.getenv("NOTIFICATION_EMAIL", "")
+
+# Scheduled Times (IST 24-hr format)
+MORNING_BRIEF_TIME = "09:00"
+EVENING_BRIEF_TIME = "19:00"
+
+# Watchlists
+WATCHLIST_INDIA = [
+    {"symbol": "^NSEI", "name": "NIFTY 50", "market": "India"},
+    {"symbol": "^BSESN", "name": "SENSEX", "market": "India"},
+    {"symbol": "TCS.NS", "name": "TCS", "market": "India"},
+    {"symbol": "INFY.NS", "name": "Infosys", "market": "India"},
+    {"symbol": "RELIANCE.NS", "name": "Reliance", "market": "India"},
+    {"symbol": "HDFCBANK.NS", "name": "HDFC Bank", "market": "India"},
+]
+
+WATCHLIST_US = [
+    {"symbol": "^GSPC", "name": "S&P 500", "market": "US"},
+    {"symbol": "^IXIC", "name": "NASDAQ", "market": "US"},
+    {"symbol": "NVDA", "name": "NVIDIA", "market": "US"},
+    {"symbol": "GOOGL", "name": "Alphabet (Google)", "market": "US"},
+    {"symbol": "MSFT", "name": "Microsoft", "market": "US"},
+    {"symbol": "AAPL", "name": "Apple", "market": "US"},
+    {"symbol": "TSLA", "name": "Tesla", "market": "US"},
+]
+
+WATCHLIST_AI_TECH = [
+    "OpenAI", "Anthropic", "Google DeepMind", "Meta AI",
+    "NVIDIA", "Hugging Face", "Mistral AI", "DeepSeek",
+    "Open Source LLMs", "AI Agents", "Local Inference"
+]
+
+# RSS Feed Sources
+RSS_FEEDS = {
+    "world": [
+        "http://feeds.bbci.co.uk/news/world/rss.xml",
+        "https://www.thehindu.com/news/international/feeder/default.rss",
+        "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms"
+    ],
+    "india": [
+        "https://www.thehindu.com/news/national/feeder/default.rss",
+        "https://indianexpress.com/section/india/feed/",
+        "https://www.livemint.com/rss/news"
+    ],
+    "tamil_nadu": [
+        "https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss",
+        "https://www.thehindu.com/news/cities/chennai/feeder/default.rss",
+        "https://timesofindia.indiatimes.com/rssfeeds/2950623.cms" # Chennai
+    ],
+    "ai": [
+        "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "https://venturebeat.com/category/ai/feed/",
+        "https://hnrss.org/frontpage?q=AI+OR+LLM+OR+GPT+OR+agent"
+    ],
+    "tech": [
+        "https://feeds.arstechnica.com/arstechnica/index",
+        "https://www.theverge.com/rss/index.xml",
+        "https://news.ycombinator.com/rss"
+    ]
+}
