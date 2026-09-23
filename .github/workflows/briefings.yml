@@ -25,6 +25,20 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Determine IST Date
+        id: ist-date
+        run: |
+          echo "date=$(python -c 'import pytz, datetime; print(datetime.datetime.now(pytz.timezone(\"Asia/Kolkata\")).strftime(\"%Y-%m-%d\"))')" >> $GITHUB_OUTPUT
+
+      - name: Restore Daily Memory Cache
+        uses: actions/cache/restore@v4
+        id: cache-restore
+        with:
+          path: data/
+          key: friday-db-${{ steps.ist-date.outputs.date }}-${{ github.run_id }}
+          restore-keys: |
+            friday-db-${{ steps.ist-date.outputs.date }}-
+
       - name: Execute Scheduled Briefing
         env:
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
@@ -47,3 +61,10 @@ jobs:
               print('Triggering 19:00 IST Evening Diff Briefing...')
               AgentOrchestrator.run_evening_brief()
           "
+
+      - name: Save Daily Memory Cache
+        uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data/
+          key: friday-db-${{ steps.ist-date.outputs.date }}-${{ github.run_id }}
