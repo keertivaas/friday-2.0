@@ -34,12 +34,20 @@ class UserProfile:
 
         # Initialize defaults if not existing
         default_interests = [
-            "Artificial Intelligence", "LLMs & Open Source", "AI Agents",
-            "Indian Financial Markets (NSE/BSE)", "US Tech Stocks",
-            "Tamil Nadu & Chennai Governance/Infrastructure", "Global Geopolitics",
-            "Software Engineering & Developer Tools", "Chennai Weather & Commute"
+            "Artificial Intelligence & LLMs", "Open Source Models & Weights", "Coding Agents",
+            "Senior SDE & Frontend Engineering (React, TypeScript, Web Ecosystem)",
+            "AI/ML MTech Research & NLP Papers (arXiv)",
+            "Indian Financial Markets (NSE/BSE, NIFTY 50, SENSEX)",
+            "Gold & Silver Commodities",
+            "US Tech Equities & Hardware (NVIDIA, Apple, Google)",
+            "Tamil Nadu & Chennai Civic & Commute Developments",
+            "Global Geopolitics & Macro shifts"
         ]
         default_watchlists = {
+            "commodities": [
+                {"symbol": "GC=F", "name": "Gold", "market": "Commodities"},
+                {"symbol": "SI=F", "name": "Silver", "market": "Commodities"}
+            ],
             "india": WATCHLIST_INDIA,
             "us": WATCHLIST_US,
             "ai_tech": WATCHLIST_AI_TECH
@@ -53,6 +61,7 @@ class UserProfile:
         )
         return {
             "name": USER_NAME,
+            "role": "Senior SDE + Frontend Engineer + AI/ML MTech Student",
             "location": USER_LOCATION,
             "timezone": TIMEZONE_NAME,
             "interests": default_interests,

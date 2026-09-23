@@ -38,7 +38,9 @@ class MarketAgent:
             "reliance": "RELIANCE.NS",
             "hdfc": "HDFCBANK.NS",
             "s&p": "^GSPC",
-            "nasdaq": "^IXIC"
+            "nasdaq": "^IXIC",
+            "gold": "GC=F",
+            "silver": "SI=F"
         }
 
         matched_sym = None

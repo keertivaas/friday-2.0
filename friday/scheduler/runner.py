@@ -1,7 +1,7 @@
 """
 FRIDAY 2.0 - Background Job Scheduler
 Executes recurring intelligence jobs:
-09:00 IST -> Morning Brief
+10:00 IST -> Morning Brief
 19:00 IST -> Evening Brief
 """
 
@@ -16,7 +16,7 @@ from friday.agents.orchestrator import AgentOrchestrator
 logger = logging.getLogger(__name__)
 
 class SchedulerRunner:
-    """Background scheduler monitoring IST clock for 09:00 and 19:00 jobs."""
+    """Background scheduler monitoring IST clock for 10:00 and 19:00 jobs."""
 
     _thread: Optional[threading.Thread] = None
     _running: bool = False
@@ -32,9 +32,9 @@ class SchedulerRunner:
                 current_time_str = now.strftime("%H:%M")
                 current_date_str = now.strftime("%Y-%m-%d")
 
-                # Check Morning Brief (09:00 IST)
+                # Check Morning Brief (10:00 IST)
                 if current_time_str == MORNING_BRIEF_TIME and cls._last_morning_run_date != current_date_str:
-                    logger.info("Executing scheduled 09:00 IST Morning Briefing...")
+                    logger.info("Executing scheduled 10:00 IST Morning Briefing...")
                     cls._last_morning_run_date = current_date_str
                     try:
                         AgentOrchestrator.run_morning_brief()

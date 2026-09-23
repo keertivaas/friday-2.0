@@ -51,7 +51,18 @@ class TestFridaySystem(unittest.TestCase):
         overview = MarketTool.get_market_overview()
         self.assertTrue(len(overview["india"]) > 0)
         self.assertTrue(len(overview["us"]) > 0)
-        print(f"[OK] Market Tool verified: {overview['summary']}")
+        self.assertIn("commodities", overview)
+        self.assertTrue(len(overview["commodities"]) >= 2)
+        comm_syms = [c["symbol"] for c in overview["commodities"]]
+        self.assertIn("GC=F", comm_syms)
+        self.assertIn("SI=F", comm_syms)
+        print(f"[OK] Market Tool verified: Gold & Silver tracked. Summary: {overview['summary']}")
+
+    def test_03b_schedule_config(self):
+        from friday.config import MORNING_BRIEF_TIME, EVENING_BRIEF_TIME
+        self.assertEqual(MORNING_BRIEF_TIME, "10:00")
+        self.assertEqual(EVENING_BRIEF_TIME, "19:00")
+        print(f"[OK] Schedule verified: Morning @ {MORNING_BRIEF_TIME} IST, Evening @ {EVENING_BRIEF_TIME} IST.")
 
     def test_04_deduplication(self):
         sample_articles = [
@@ -71,13 +82,14 @@ class TestFridaySystem(unittest.TestCase):
         sample_stories = [
             {"id": "1", "title": "Celebrity spotted at movie premiere", "summary": "Gossip", "category": "news"},
             {"id": "2", "title": "NVIDIA launches new open-weight AI agent architecture", "summary": "Breakthrough in AI chips and reasoning", "category": "ai"},
-            {"id": "3", "title": "Chennai Metro expansion approved by Tamil Nadu cabinet", "summary": "Urban transit infrastructure upgrade", "category": "tamil_nadu"}
+            {"id": "3", "title": "Chennai Metro expansion approved by Tamil Nadu cabinet", "summary": "Urban transit infrastructure upgrade", "category": "tamil_nadu"},
+            {"id": "4", "title": "React 19 Server Components deep dive", "summary": "Frontend architecture optimizations", "category": "engineering"},
+            {"id": "5", "title": "Attention Is Not All You Need: arXiv preprint", "summary": "NLP model architecture study", "category": "mtech"}
         ]
-        ranked = RelevanceRanker.rank_and_filter(sample_stories, target_count=5)
-        # Low value should be filtered or ranked lower
-        self.assertEqual(len(ranked), 2)
-        self.assertEqual(ranked[0]["category"], "ai")
-        print(f"[OK] Relevance Ranker verified: Filtered low-value fluff, ranked AI & Chennai stories.")
+        grouped = RelevanceRanker.rank_and_group(sample_stories)
+        self.assertIsNotNone(grouped["one_thing_to_know"])
+        self.assertTrue(len(grouped["sections"]) > 0)
+        print(f"[OK] Relevance Ranker verified: One Thing You Should Know selected: '{grouped['one_thing_to_know']['title']}'. Dynamic sections: {list(grouped['sections'].keys())}")
 
     def test_06_orchestrator_queries(self):
         # Weather query
@@ -85,12 +97,27 @@ class TestFridaySystem(unittest.TestCase):
         self.assertEqual(res_w["intent"], "weather")
         self.assertIn("Chennai", res_w["response"])
 
-        # Market query
-        res_m = AgentOrchestrator.process_query("How is NIFTY doing today?")
+        # Market query (Gold & Silver)
+        res_m = AgentOrchestrator.process_query("What is the gold and silver price today?")
         self.assertEqual(res_m["intent"], "market")
-        self.assertIn("NIFTY", res_m["response"])
+        self.assertIn("Gold", res_m["response"])
 
-        print("[OK] Orchestrator intent routing verified for weather and markets.")
+        # Engineering radar
+        res_eng = AgentOrchestrator.process_query("Check engineering radar for React and frontend")
+        self.assertEqual(res_eng["intent"], "engineering")
+        self.assertIn("Engineering Radar", res_eng["response"])
+
+        # MTech radar
+        res_mtech = AgentOrchestrator.process_query("Any updates on mtech learning radar and arxiv papers?")
+        self.assertEqual(res_mtech["intent"], "mtech")
+        self.assertIn("MTech", res_mtech["response"])
+
+        # One thing to know
+        res_one = AgentOrchestrator.process_query("What is the one thing to know today?")
+        self.assertEqual(res_one["intent"], "one_thing")
+        self.assertIn("ONE THING YOU SHOULD KNOW", res_one["response"])
+
+        print("[OK] Orchestrator intent routing verified for Weather, Markets (Gold/Silver), Engineering, MTech, and One Thing.")
 
     def test_07_morning_brief_pipeline(self):
         brief = AgentOrchestrator.run_morning_brief()

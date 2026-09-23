@@ -23,6 +23,46 @@ class AITechAgent:
         ranked = RelevanceRanker.rank_and_filter(deduped, target_count=limit)
         return ranked
 
+    @staticmethod
+    def get_engineering_intelligence(limit: int = 3) -> List[Dict[str, Any]]:
+        """Pulls and ranks frontend, React, and senior engineering updates."""
+        items = NewsFeedTool.fetch_category("engineering", max_items=12)
+        deduped = StoryDeduplicator.deduplicate(items)
+        ranked = RelevanceRanker.rank_and_filter(deduped, target_count=limit)
+        return ranked
+
+    @staticmethod
+    def get_mtech_intelligence(limit: int = 3) -> List[Dict[str, Any]]:
+        """Pulls and ranks arXiv papers on NLP, LLM architectures, and AI research."""
+        items = NewsFeedTool.fetch_category("mtech", max_items=12)
+        deduped = StoryDeduplicator.deduplicate(items)
+        ranked = RelevanceRanker.rank_and_filter(deduped, target_count=limit)
+        return ranked
+
+    @classmethod
+    def answer_engineering_query(cls, query: str) -> str:
+        """Answers queries on frontend engineering, React ecosystem, and dev tooling."""
+        stories = cls.get_engineering_intelligence(limit=3)
+        if stories:
+            lines = ["🧑‍💻 Engineering Radar (Senior SDE / React / Web Ecosystem):"]
+            for s in stories:
+                why = s.get("why_it_matters") or "Impacts web architecture, performance, or dev productivity."
+                lines.append(f"• {s['title']} ({s['primary_source']})\n  Takeaway: {why}")
+            return "\n\n".join(lines)
+        return "🧑‍💻 Engineering Radar: No disruptive architecture changes or major framework releases detected today. Your stack remains stable."
+
+    @classmethod
+    def answer_mtech_query(cls, query: str) -> str:
+        """Answers queries on MTech learning radar, arXiv papers, and model architectures."""
+        stories = cls.get_mtech_intelligence(limit=3)
+        if stories:
+            lines = ["📚 MTech / Learning Radar (arXiv NLP & Model Architectures):"]
+            for s in stories:
+                summary = s.get("summary", "")[:180] + "..." if len(s.get("summary", "")) > 180 else s.get("summary", "")
+                lines.append(f"• {s['title']} ({s['primary_source']})\n  Focus: {summary}")
+            return "\n\n".join(lines)
+        return "📚 MTech / Learning Radar: No foundational paper breakthroughs flagged in the last 24 hours. Good day for core coursework and execution."
+
     @classmethod
     def answer_query(cls, query: str) -> str:
         """Answers queries about AI, models, frameworks, and tech."""
@@ -54,3 +94,4 @@ class AITechAgent:
             return f"Retrieved intelligence:\n" + "\n".join([f"• {r['title']}: {r.get('snippet', '')}" for r in web_res[:3]])
 
         return "No breaking AI anomalies or announcements detected at this moment."
+

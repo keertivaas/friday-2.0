@@ -58,11 +58,23 @@ class RelevanceRanker:
             if any(t in text for t in tokens if len(t) > 3):
                 score += 5.0
 
-        # Special booster for AI/Tech and Indian Markets
+        # Special boosters tailored to Keertivaas's priorities
         cat = story.get("category", "")
-        if cat in ("ai", "tech"):
+        if cat == "ai":
+            score += 7.0
+        elif cat in ("engineering", "mtech"):
             score += 6.0
-        elif cat in ("india", "tamil_nadu"):
+        elif cat == "tamil_nadu":
+            score += 5.0
+        elif cat == "india":
+            score += 4.0
+        elif cat == "world":
+            score += 3.0
+
+        # Keyword boosters for Senior SDE (React, frontend, typescript) and MTech
+        if any(w in text for w in ["react", "frontend", "typescript", "developer productivity"]):
+            score += 4.0
+        if any(w in text for w in ["arxiv", "nlp", "attention", "transformer", "reasoning model"]):
             score += 4.0
 
         return min(25.0, score)
@@ -78,7 +90,6 @@ class RelevanceRanker:
     @classmethod
     def _compute_recency(cls, story: Dict[str, Any]) -> float:
         """Recency (0 to 15): Prefers items published in the current cycle."""
-        # Baseline score for recent RSS entries
         return 12.0
 
     @classmethod
@@ -97,14 +108,19 @@ class RelevanceRanker:
         text = f"{story.get('title', '')} {story.get('summary', '')}".lower()
         score = 0.0
 
-        # Location match
+        # Location match (Chennai, Tamil Nadu)
         if "chennai" in text or "tamil nadu" in text:
             score += 5.0
 
-        # Watchlist match
-        for m_item in watchlists.get("india", []) + watchlists.get("us", []):
+        # Watchlist match (India, US, Commodities)
+        all_watchlists = (
+            watchlists.get("commodities", []) +
+            watchlists.get("india", []) +
+            watchlists.get("us", [])
+        )
+        for m_item in all_watchlists:
             name = m_item.get("name", "").lower()
-            sym = m_item.get("symbol", "").lower().replace("^", "").replace(".ns", "")
+            sym = m_item.get("symbol", "").lower().replace("^", "").replace(".ns", "").replace("=f", "")
             if (name and name in text) or (sym and len(sym) >= 3 and sym in text):
                 score += 3.0
 
@@ -147,11 +163,18 @@ class RelevanceRanker:
         return round(total_score, 2)
 
     @classmethod
-    def rank_and_filter(cls, stories: List[Dict[str, Any]], target_count: int = 7) -> List[Dict[str, Any]]:
+    def rank_and_group(cls, stories: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
-        Takes raw deduplicated stories, applies low-value filtering,
-        computes multi-signal scores, and returns the top ranked stories.
-        Ensures healthy categorical diversity (World, India, TN, AI, Tech).
+        Groups scored stories into dynamic, attention-allocating executive sections:
+        - one_thing_to_know: #1 top story across all domains
+        - world: 2-3 bullets max
+        - india: 2-3 bullets max (factual)
+        - tamil_nadu: 1-2 bullets max (commute/civic focus)
+        - ai: 2-3 bullets max
+        - tech: 1-2 bullets max
+        - engineering: 1-2 bullets (Senior SDE / frontend)
+        - mtech: 1-2 bullets (arXiv / research — omitted if nothing notable)
+        - wildcard: 0-1 bullets (omitted if nothing notable)
         """
         profile = UserProfile.get_profile()
         seen_hashes = cls.get_seen_article_hashes()
@@ -167,17 +190,52 @@ class RelevanceRanker:
             s_copy["relevance_score"] = score
             scored.append(s_copy)
 
-        # Sort by score descending
+        # Sort descending by score
         scored.sort(key=lambda x: x["relevance_score"], reverse=True)
 
-        # Ensure category diversity: at least 1-2 AI/tech, 1 India/TN, 1 World if available
-        selected = []
-        categories_represented = set()
+        if not scored:
+            return {"one_thing_to_know": None, "sections": {}, "all_ranked": []}
 
-        for s in scored:
-            cat = s.get("category")
-            if len(selected) < target_count:
-                selected.append(s)
-                categories_represented.add(cat)
+        # 1. Select ⭐ "One Thing You Should Know" (highest score)
+        one_thing = scored[0]
 
-        return selected
+        # 2. Allocate items to dynamic categories
+        category_limits = {
+            "world": 3,
+            "india": 3,
+            "tamil_nadu": 2,
+            "ai": 3,
+            "tech": 2,
+            "engineering": 2,
+            "mtech": 2,
+            "wildcard": 1
+        }
+
+        sections: Dict[str, List[Dict[str, Any]]] = {k: [] for k in category_limits}
+
+        for s in scored[1:]:
+            cat = s.get("category", "tech")
+            if cat in sections and len(sections[cat]) < category_limits[cat]:
+                sections[cat].append(s)
+
+        # Remove empty sections so we don't manufacture content
+        active_sections = {k: v for k, v in sections.items() if len(v) > 0}
+
+        return {
+            "one_thing_to_know": one_thing,
+            "sections": active_sections,
+            "all_ranked": scored[:10]
+        }
+
+    @classmethod
+    def rank_and_filter(cls, stories: List[Dict[str, Any]], target_count: int = 7) -> List[Dict[str, Any]]:
+        """Legacy helper returning flat list of top ranked stories."""
+        grouped = cls.rank_and_group(stories)
+        top_list = []
+        if grouped.get("one_thing_to_know"):
+            top_list.append(grouped["one_thing_to_know"])
+        for cat, items in grouped.get("sections", {}).items():
+            for it in items:
+                if it not in top_list and len(top_list) < target_count:
+                    top_list.append(it)
+        return top_list

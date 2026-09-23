@@ -111,10 +111,19 @@ class DifferenceEngine:
                 if s not in stories_to_include and len(stories_to_include) < 6:
                     stories_to_include.append(s)
 
-        # Generate "Why it matters"
-        for s in stories_to_include:
-            if not s.get("why_it_matters"):
-                s["why_it_matters"] = BriefingSynthesizer.generate_why_it_matters(s)
+        # Group stories into dynamic sections and select "One Thing To Know"
+        from friday.relevance.ranker import RelevanceRanker
+        grouped = RelevanceRanker.rank_and_group(stories_to_include)
+        one_thing = grouped.get("one_thing_to_know")
+        sections = grouped.get("sections", {})
+
+        # Ensure "why_it_matters" is populated
+        if one_thing and not one_thing.get("why_it_matters"):
+            one_thing["why_it_matters"] = BriefingSynthesizer.generate_why_it_matters(one_thing)
+        for cat, items in sections.items():
+            for item in items:
+                if not item.get("why_it_matters"):
+                    item["why_it_matters"] = BriefingSynthesizer.generate_why_it_matters(item)
 
         briefing_data = {
             "id": briefing_id,
@@ -124,6 +133,8 @@ class DifferenceEngine:
             "weather": current_weather,
             "market": current_market,
             "diff": diff_data,
+            "one_thing_to_know": one_thing,
+            "sections": sections,
             "stories": stories_to_include,
             "timestamp": get_ist_now().isoformat()
         }

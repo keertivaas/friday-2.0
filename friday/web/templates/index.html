@@ -91,10 +91,10 @@
                         <div class="job-item">
                             <div class="job-info">
                                 <div class="job-title-row">
-                                    <span class="job-time">09:00 IST</span>
+                                    <span class="job-time">10:00 IST</span>
                                     <span class="job-name">Morning Brief</span>
                                 </div>
-                                <div class="job-desc">Overnight setup, Chennai commute, markets & top news.</div>
+                                <div class="job-desc">Overnight setup, Chennai commute, markets, Gold/Silver & top intelligence.</div>
                             </div>
                             <button class="btn btn-action" id="btnMorningBrief" onclick="triggerBriefing('morning')">
                                 <span class="btn-glow"></span>
@@ -109,7 +109,7 @@
                                     <span class="job-time">19:00 IST</span>
                                     <span class="job-name">Evening Diff Brief</span>
                                 </div>
-                                <div class="job-desc">Difference detection: what materially changed since 9 AM.</div>
+                                <div class="job-desc">Difference detection: what materially changed since 10 AM.</div>
                             </div>
                             <button class="btn btn-action btn-amber" id="btnEveningBrief" onclick="triggerBriefing('evening')">
                                 <span class="btn-glow"></span>
@@ -144,11 +144,11 @@
                     <div class="terminal-header">
                         <div class="agent-mesh-status">
                             <span class="mesh-node active" title="News Agent">NEWS</span>
-                            <span class="mesh-node active" title="Market Agent">MARKETS</span>
+                            <span class="mesh-node active" title="Market & Commodities Agent">MARKETS & GOLD</span>
                             <span class="mesh-node active" title="AI & Tech Agent">AI/TECH</span>
-                            <span class="mesh-node active" title="Weather Agent">WEATHER</span>
-                            <span class="mesh-node active" title="Research Agent">RESEARCH</span>
-                            <span class="mesh-node active" title="Relevance Engine">RELEVANCE</span>
+                            <span class="mesh-node active" title="Engineering Radar">ENGINEERING</span>
+                            <span class="mesh-node active" title="MTech Research Radar">MTECH</span>
+                            <span class="mesh-node active" title="Weather Agent">CHENNAI</span>
                         </div>
                         <div class="voice-toggle-wrapper">
                             <label class="switch-label" title="Enable Voice Speech Output">
@@ -175,18 +175,21 @@
                         <div class="chat-msg msg-friday">
                             <div class="msg-author">FRIDAY</div>
                             <div class="msg-content">
-                                Good evening Keertivaas. All specialized agents are synchronized. 
-                                Chennai telemetry is nominal, Indian and US market feeds are live, and scheduled briefing jobs are ready on demand. How can I assist you?
+                                Good evening Keertivaas. All specialized agents and radars are synchronized.
+                                Tracking AI frontier, Senior SDE/React trends, MTech research, Gold/Silver, and Chennai civic telemetry. 
+                                How can I assist you?
                             </div>
                         </div>
                     </div>
 
                     <!-- Quick Suggestions -->
                     <div class="quick-chips">
-                        <button class="chip" onclick="sendQuickQuery('What\'s happening in AI today?')">🤖 AI Developments Today</button>
-                        <button class="chip" onclick="sendQuickQuery('Why did the market move today?')">📈 Market Movement</button>
+                        <button class="chip" onclick="sendQuickQuery('What is the One Thing I Should Know today?')">⭐ One Thing To Know</button>
+                        <button class="chip" onclick="sendQuickQuery('What\'s happening in AI today?')">🤖 AI Frontier</button>
+                        <button class="chip" onclick="sendQuickQuery('What are the key React and frontend engineering trends today?')">🧑‍💻 Engineering Radar</button>
+                        <button class="chip" onclick="sendQuickQuery('Any notable arXiv NLP or LLM research for my MTech today?')">📚 MTech Radar</button>
+                        <button class="chip" onclick="sendQuickQuery('How did the markets and Gold/Silver move today?')">📈 Markets & Gold/Silver</button>
                         <button class="chip" onclick="sendQuickQuery('What is the weather and commute in Chennai?')">🌤 Chennai Commute</button>
-                        <button class="chip" onclick="sendQuickQuery('Investigate DeepSeek-V3 architecture')">🔬 Deep Dive DeepSeek</button>
                     </div>
 
                     <!-- Input Controls -->

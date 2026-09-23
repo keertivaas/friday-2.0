@@ -73,7 +73,7 @@ async function fetchMarketTelemetry() {
         if (!ribbon) return;
 
         let html = "";
-        const allQuotes = [...(data.india || []), ...(data.us || [])];
+        const allQuotes = [...(data.commodities || []), ...(data.india || []), ...(data.us || [])];
         allQuotes.forEach(q => {
             if (!q.available) return;
             const isUp = (q.change >= 0);

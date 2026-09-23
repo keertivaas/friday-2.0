@@ -2,8 +2,8 @@ name: FRIDAY 2.0 Autonomous Briefing Dispatcher
 
 on:
   schedule:
-    # 09:00 IST (03:30 UTC)
-    - cron: '30 3 * * *'
+    # 10:00 AM IST (04:30 UTC)
+    - cron: '30 4 * * *'
     # 19:00 IST (13:30 UTC)
     - cron: '30 13 * * *'
   workflow_dispatch: # Allows manual trigger from GitHub web UI
@@ -41,7 +41,7 @@ jobs:
           hour = now.hour
           print(f'Current IST Hour: {hour}')
           if hour < 14:
-              print('Triggering 09:00 IST Morning Briefing...')
+              print('Triggering 10:00 IST Morning Briefing...')
               AgentOrchestrator.run_morning_brief()
           else:
               print('Triggering 19:00 IST Evening Diff Briefing...')

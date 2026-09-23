@@ -1,0 +1,294 @@
+😂 Yeah. If the goal is **4–5 minutes max**, I wouldn't make FRIDAY a generic news digest. It should be a **“Keertivaas needs to know this” digest**.
+
+Based on how you actually use me, I'd structure the evening brief like this:
+
+### 🧠 FRIDAY — 5-minute Evening Intelligence
+
+**1. 🌍 World — 45 sec**
+
+* Major geopolitical developments
+* Wars/conflicts/diplomacy
+* India-relevant international developments
+* Major global economic/security shifts
+* **Only material changes since morning**
+
+Not 15 headlines. Maybe **2–3 bullets**.
+
+---
+
+**2. 🇮🇳 India — 40 sec**
+
+* Central government / major policy changes
+* Supreme Court / major legal developments
+* Economy
+* Infrastructure
+* Major national political developments — **factual, non-editorial**
+
+Again, **what changed**, not "today's news."
+
+---
+
+**3. 🏙️ Tamil Nadu + Chennai — 30 sec**
+This deserves its own section because it's actually locally relevant to you.
+
+* TN government/policy
+* Chennai infrastructure/transport
+* Major civic developments
+* Significant local events
+* Weather/monsoon situation
+
+And especially:
+
+> **“Do I need to care tomorrow?”**
+
+For example, a major rain warning matters more to you than some random Chennai political statement.
+
+---
+
+**4. 📈 Markets — 60 sec**
+
+This is where personalization gets strong.
+
+### India
+
+* Nifty/Sensex
+* Your relevant holdings/watchlist
+* Major corporate developments
+* Significant sector movements
+
+### US
+
+* Major index movement
+* Your watchlist
+* Big tech
+* Fed/macro events
+* Earnings
+
+But **no ticker spam**.
+
+Instead:
+
+> **“ITC fell 3% after X.”**
+
+rather than:
+
+> ITC -3%, PFC +1.2%, RVNL -2.1%, etc.
+
+And importantly:
+
+**Why did it move?**
+
+---
+
+**5. 🤖 AI / LLM — 60 sec**
+
+This should probably be **one of the highest-priority sections for you.**
+
+Track:
+
+* OpenAI
+* Google/Gemini
+* Anthropic
+* Meta
+* NVIDIA
+* xAI
+* DeepSeek/Mistral/etc.
+* New models
+* Agent frameworks
+* Coding agents
+* Multimodal developments
+* Important research
+* AI infrastructure
+* Developer tools
+
+But the filter should be:
+
+> **“Would Keertivaas actually care about this?”**
+
+You don't need:
+
+> “Company X released another minor benchmark.”
+
+You *do* need:
+
+> “New model materially changes coding/agent capabilities.”
+
+Because that affects **your work + MTech + FRIDAY.**
+
+---
+
+**6. 💻 Tech — 30 sec**
+
+Only major stuff outside AI:
+
+* React/web ecosystem
+* developer tooling
+* cybersecurity
+* cloud
+* GPUs/chips
+* Apple/Google/Microsoft/etc.
+* gaming
+* consumer technology
+
+And I'd specifically give you occasional:
+
+> **“This is relevant to your engineering career.”**
+
+That makes it much more useful than generic TechCrunch consumption.
+
+---
+
+**7. 🧑‍💻 Your Career / Engineering radar — 20 sec**
+
+This is something I'd actually add.
+
+Not private workplace surveillance or anything.
+
+Just:
+
+* major engineering trends
+* frontend/React developments
+* AI-assisted software engineering
+* developer productivity
+* technologies relevant to your stack
+* things worth learning
+
+Because you're simultaneously:
+
+**Senior SDE + frontend engineer + AI/ML student.**
+
+Those three worlds overlap heavily.
+
+---
+
+**8. 📚 MTech / Learning radar — 15 sec**
+
+Not daily necessarily.
+
+But if there's:
+
+* important LLM research
+* NLP paper
+* conversational AI development
+* new model architecture
+* useful open-source implementation
+
+FRIDAY can flag:
+
+> **“This is worth knowing for your MTech.”**
+
+Otherwise:
+
+> *Nothing notable today.*
+
+No need to manufacture content.
+
+---
+
+**9. 🎮 Personal-interest wildcard — 15 sec**
+
+This is where FRIDAY can occasionally surprise you.
+
+Gaming, consumer tech, football, music, etc.
+
+But only if something genuinely interesting happened.
+
+Otherwise skip it.
+
+---
+
+# And then the killer section:
+
+## ⭐ “One Thing You Should Know”
+
+**30 seconds.**
+
+Every evening FRIDAY chooses **one thing across the entire information universe** and says:
+
+> **If you remember only one thing from today's briefing, remember this.**
+
+Could be geopolitics one day.
+
+AI the next.
+
+Markets another day.
+
+Tamil Nadu another.
+
+This prevents the briefing from becoming another information dump.
+
+---
+
+# So the actual email becomes
+
+```text
+FRIDAY — Evening Brief
+23 September 2026
+
+🌍 WORLD
+• ...
+• ...
+
+🇮🇳 INDIA
+• ...
+• ...
+
+🏙️ TAMIL NADU / CHENNAI
+• ...
+• ...
+
+📈 MARKETS
+India: ...
+US: ...
+
+🤖 AI / LLM
+• ...
+• ...
+
+💻 TECH
+• ...
+
+🧑‍💻 ENGINEERING RADAR
+• ...
+
+📚 MTECH RADAR
+• ...
+
+⭐ ONE THING TO KNOW
+...
+
+⏱️ ~4 min read
+```
+
+But here's the **most important design decision**:
+
+### Sections should be dynamic.
+
+If nothing meaningful happened in MTech/Engineering:
+
+> **Don't include it.**
+
+If AI had a massive day:
+
+> AI gets 2 minutes.
+
+If geopolitics exploded:
+
+> World gets 2 minutes.
+
+FRIDAY should allocate your **attention**, not allocate equal space to categories.
+
+That's the real personalization.
+
+And because I know your general pattern, I'd put the priority roughly around:
+
+**AI/tech → markets → geopolitics → India → TN/Chennai → engineering/MTech → everything else**, *but dynamically based on what actually happened that day.*
+
+The end goal is basically:
+
+> **“Keertivaas, here's everything you would have manually checked tonight if you had another 90 minutes. I filtered it down to five minutes.”**
+
+That's the FRIDAY I'd build.
+
+
+Also add Gold Silver along with Indian stocks. Also update the morning brief to 10 AM IST from 9 AM. Ensure all timings are in IST

@@ -39,6 +39,18 @@ class AgentOrchestrator:
         if any(w in q for w in ["evening brief", "run evening", "trigger evening", "start evening", "diff brief"]):
             return "evening_job"
 
+        # One Thing You Should Know trigger
+        if any(w in q for w in ["one thing", "one thing to know", "most important thing", "single thing"]):
+            return "one_thing"
+
+        # Engineering Radar triggers
+        if any(w in q for w in ["engineering radar", "react", "frontend", "typescript", "career radar"]):
+            return "engineering"
+
+        # MTech / Research Radar triggers
+        if any(w in q for w in ["mtech", "arxiv", "nlp research", "paper", "learning radar"]):
+            return "mtech"
+
         # Deep Research triggers
         if any(w in q for w in ["investigate", "deep dive", "research properly", "research", "analyze company"]):
             return "research"
@@ -47,8 +59,8 @@ class AgentOrchestrator:
         if any(w in q for w in ["weather", "rain", "umbrella", "temperature", "forecast", "commute in chennai"]):
             return "weather"
 
-        # Market / Finance triggers
-        if any(w in q for w in ["market", "nifty", "sensex", "stock", "share price", "nasdaq", "s&p", "nvidia", "tcs", "invest"]):
+        # Market / Finance triggers (including Gold & Silver)
+        if any(w in q for w in ["market", "nifty", "sensex", "gold", "silver", "commodity", "stock", "share price", "nasdaq", "s&p", "nvidia", "tcs", "invest"]):
             return "market"
 
         # AI / Tech triggers
@@ -99,6 +111,42 @@ class AgentOrchestrator:
             return {
                 "intent": intent,
                 "agent": "NewsAgent",
+                "response": response_text,
+                "speech_text": response_text
+            }
+
+        elif intent == "one_thing":
+            cat_feeds = NewsFeedTool.fetch_all_categories()
+            all_articles = [item for items in cat_feeds.values() for item in items]
+            deduped = StoryDeduplicator.deduplicate(all_articles)
+            grouped = RelevanceRanker.rank_and_group(deduped)
+            hero = grouped.get("one_thing_to_know")
+            if hero:
+                why = hero.get("why_it_matters") or "Signals a major shift in tech, macro, or regional landscape."
+                resp = f"⭐ ONE THING YOU SHOULD KNOW TODAY:\n\n**{hero.get('title')}**\nSource: {hero.get('primary_source')}\n\n💡 Why it matters to you:\n{why}"
+            else:
+                resp = "⭐ ONE THING YOU SHOULD KNOW TODAY:\nAll primary systems and markets are operating steadily without high-impact anomalies."
+            return {
+                "intent": intent,
+                "agent": "Orchestrator",
+                "response": resp,
+                "speech_text": resp
+            }
+
+        elif intent == "engineering":
+            response_text = AITechAgent.answer_engineering_query(query)
+            return {
+                "intent": intent,
+                "agent": "AITechAgent",
+                "response": response_text,
+                "speech_text": response_text
+            }
+
+        elif intent == "mtech":
+            response_text = AITechAgent.answer_mtech_query(query)
+            return {
+                "intent": intent,
+                "agent": "AITechAgent",
                 "response": response_text,
                 "speech_text": response_text
             }

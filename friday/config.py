@@ -58,10 +58,15 @@ SMTP_PASS = os.getenv("SMTP_PASS", "")
 NOTIFICATION_EMAIL = os.getenv("NOTIFICATION_EMAIL", "")
 
 # Scheduled Times (IST 24-hr format)
-MORNING_BRIEF_TIME = "09:00"
-EVENING_BRIEF_TIME = "19:00"
+MORNING_BRIEF_TIME = "10:00"  # 10:00 AM IST
+EVENING_BRIEF_TIME = "19:00"  # 07:00 PM IST
 
 # Watchlists
+WATCHLIST_COMMODITIES = [
+    {"symbol": "GC=F", "name": "Gold", "market": "Commodities"},
+    {"symbol": "SI=F", "name": "Silver", "market": "Commodities"},
+]
+
 WATCHLIST_INDIA = [
     {"symbol": "^NSEI", "name": "NIFTY 50", "market": "India"},
     {"symbol": "^BSESN", "name": "SENSEX", "market": "India"},
@@ -83,8 +88,8 @@ WATCHLIST_US = [
 
 WATCHLIST_AI_TECH = [
     "OpenAI", "Anthropic", "Google DeepMind", "Meta AI",
-    "NVIDIA", "Hugging Face", "Mistral AI", "DeepSeek",
-    "Open Source LLMs", "AI Agents", "Local Inference"
+    "NVIDIA", "xAI", "Hugging Face", "Mistral AI", "DeepSeek",
+    "Open Source LLMs", "AI Agents", "Coding Agents", "Local Inference"
 ]
 
 # RSS Feed Sources
@@ -113,5 +118,18 @@ RSS_FEEDS = {
         "https://feeds.arstechnica.com/arstechnica/index",
         "https://www.theverge.com/rss/index.xml",
         "https://news.ycombinator.com/rss"
+    ],
+    "engineering": [
+        "https://hnrss.org/newest?q=React",
+        "https://github.blog/feed/",
+        "https://hnrss.org/frontpage?q=frontend+OR+architecture+OR+TypeScript"
+    ],
+    "mtech": [
+        "https://rss.arxiv.org/rss/cs.AI",
+        "https://rss.arxiv.org/rss/cs.CL"
+    ],
+    "wildcard": [
+        "https://feeds.feedburner.com/ign/all",
+        "https://www.theverge.com/games/rss/index.xml"
     ]
 }
