@@ -14,12 +14,18 @@ from friday.config import get_ist_now
 HIGH_IMPACT_KEYWORDS = {
     # Geopolitics & Macro
     "summit", "treaty", "war", "ceasefire", "sanctions", "election", "bilateral", "cabinet",
+    "nato", "strike", "missile", "sovereign", "un general assembly",
     # Economy & Markets
     "rbi", "fed", "inflation", "gdp", "rate cut", "rate hike", "deficit", "budget", "quarterly", "earnings",
-    "ipo", "acquisition", "merger", "nifty", "sensex", "recession",
-    # AI & Technology
+    "ipo", "acquisition", "merger", "nifty", "sensex", "recession", "gold", "silver", "treasury yields",
+    # AI & Frontier Tech
     "breakthrough", "releases", "launches", "open source", "weights", "agent", "benchmark", "chip",
-    "architecture", "quantum", "zero-day", "vulnerability", "outage", "deepseek", "claude", "gpt-5"
+    "architecture", "quantum", "zero-day", "vulnerability", "outage", "deepseek", "claude", "gpt-5", "gpt-4",
+    "openai", "anthropic", "nvidia", "blackwell", "coding agent", "swe-bench", "frontier", "qwen", "mistral",
+    # Engineering & Enterprise Tech
+    "vertical saas", "saas", "zoho", "freshworks", "react 19", "next.js", "frontend", "infrastructure",
+    # Severe Weather / Critical Civic
+    "cyclone", "red alert", "orange alert", "monsoon alert", "flood", "waterlogging", "chennai metro"
 }
 
 LOW_VALUE_PATTERNS = [
@@ -27,6 +33,13 @@ LOW_VALUE_PATTERNS = [
     r"photo gallery", r"fashion", r"viral video", r"soap opera", r"cricket score live updates",
     r"web stories", r"sponsored", r"advertisement", r"gofundme", r"votes to dissolve",
     r"shifts a week to afford", r"pet dog", r"stolen car", r"lottery winner"
+]
+
+HERO_DISQUALIFIERS = [
+    r"\bpond\b", r"\bpark\b", r"\bmuseum\b", r"\bstatue\b", r"\bbust\b", r"flower show",
+    r"carnival", r"\bzoo\b", r"inaugurates library", r"book fair", r"painting exhibition",
+    r"cleaning drive", r"heritage walk", r"\bsapling\b", r"tree plantation", r"felicitated",
+    r"sports meet", r"annual day", r"memorial"
 ]
 
 class RelevanceRanker:
@@ -66,11 +79,15 @@ class RelevanceRanker:
         elif cat in ("engineering", "mtech"):
             score += 6.0
         elif cat == "tamil_nadu":
-            score += 5.0
+            # Only boost if it contains actionable transit/policy/tech or weather
+            if any(w in text for w in ["rain", "monsoon", "cyclone", "flood", "metro", "transit", "flyover", "zoho", "saas", "policy", "cabinet", "cmrl"]):
+                score += 5.0
+            else:
+                score += 1.0  # Routine civic/cultural event gets minimal booster
         elif cat == "india":
             score += 4.0
         elif cat == "world":
-            score += 3.0
+            score += 4.0
 
         # Keyword boosters for Senior SDE (React, frontend, typescript) and MTech
         if any(w in text for w in ["react", "frontend", "typescript", "developer productivity"]):
@@ -111,7 +128,12 @@ class RelevanceRanker:
 
         # Location match (Chennai, Tamil Nadu)
         if "chennai" in text or "tamil nadu" in text:
-            score += 5.0
+            if any(w in text for w in ["rain", "monsoon", "cyclone", "flood", "metro", "transit", "flyover", "zoho", "saas", "policy", "cabinet", "infrastructure"]):
+                score += 5.0
+            elif any(w in text for w in ["pond", "park", "museum", "statue", "flower show", "zoo", "carnival"]):
+                score += 0.5  # Do not inflate routine local parks/ponds above national/global AI news
+            else:
+                score += 2.0
 
         # Watchlist match (India, US, Commodities)
         all_watchlists = (
@@ -164,10 +186,62 @@ class RelevanceRanker:
         return round(total_score, 2)
 
     @classmethod
+    def compute_hero_score(cls, story: Dict[str, Any]) -> float:
+        """
+        Evaluates cross-domain Information Value specifically to select the single #1
+        'One Thing You Should Know' across AI, Geopolitics, India, Markets, Tech, and TN.
+        Prevents minor neighborhood civic items from beating frontier releases.
+        """
+        text = f"{story.get('title', '')} {story.get('summary', '')}".lower()
+        cat = story.get("category", "")
+
+        # 1. Hard Disqualification: Routine local cultural/park/pond items cannot be the Hero Card
+        for disq in HERO_DISQUALIFIERS:
+            if re.search(disq, text):
+                return -100.0
+
+        score = 0.0
+
+        # 2. Cross-Domain Macro Leverage Base
+        if cat == "ai":
+            score += 38.0  # Highest leverage for Senior SDE + AI MTech
+        elif cat == "world":
+            score += 32.0  # Major global geopolitical & security shifts
+        elif cat == "india":
+            score += 30.0  # National policy, Supreme Court, economic shifts
+        elif cat in ("engineering", "mtech"):
+            score += 28.0  # Direct career stack / research architecture
+        elif cat == "tech":
+            score += 25.0
+        elif cat == "tamil_nadu":
+            # Regional news qualifies for Hero ONLY if life/commute critical or major tech
+            if any(w in text for w in ["cyclone", "red alert", "flood", "severe rain", "waterlogging", "mass transit"]):
+                score += 34.0  # Critical commute emergency
+            elif any(w in text for w in ["zoho", "vertical saas", "semiconductor plant", "tech corridor"]):
+                score += 28.0  # Major regional industry shift
+            else:
+                score += 4.0   # Standard regional news remains in regional section
+
+        # 3. High-Impact Keyword Density
+        matches = sum(1 for kw in HIGH_IMPACT_KEYWORDS if kw in text)
+        score += min(25.0, matches * 5.0)
+
+        # 4. Cross-Verification & Source Count
+        if story.get("is_cross_verified"):
+            score += 8.0
+        if story.get("source_count", 1) >= 2:
+            score += 4.0
+
+        # 5. Composite relevance baseline
+        score += story.get("relevance_score", 0) * 0.35
+
+        return round(score, 2)
+
+    @classmethod
     def rank_and_group(cls, stories: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
         Groups scored stories into dynamic, attention-allocating executive sections:
-        - one_thing_to_know: #1 top story across all domains
+        - one_thing_to_know: #1 top story across all domains evaluated by compute_hero_score
         - world: 2-3 bullets max
         - india: 2-3 bullets max (factual)
         - tamil_nadu: 1-2 bullets max (commute/civic focus)
@@ -191,16 +265,21 @@ class RelevanceRanker:
             s_copy["relevance_score"] = score
             scored.append(s_copy)
 
-        # Sort descending by score
-        scored.sort(key=lambda x: x["relevance_score"], reverse=True)
-
         if not scored:
             return {"one_thing_to_know": None, "sections": {}, "all_ranked": []}
 
-        # 1. Select ⭐ "One Thing You Should Know" (highest score)
-        one_thing = scored[0]
+        # Sort descending by score
+        scored.sort(key=lambda x: x["relevance_score"], reverse=True)
 
-        # 2. Allocate items to dynamic categories
+        # 1. Select ⭐ "One Thing You Should Know" using Cross-Domain Information-Value comparison
+        hero_candidates = [s for s in scored if cls.compute_hero_score(s) > 0]
+        if hero_candidates:
+            hero_candidates.sort(key=lambda x: cls.compute_hero_score(x), reverse=True)
+            one_thing = hero_candidates[0]
+        else:
+            one_thing = scored[0]
+
+        # 2. Allocate remaining items to dynamic categories
         category_limits = {
             "world": 3,
             "india": 3,
@@ -214,7 +293,9 @@ class RelevanceRanker:
 
         sections: Dict[str, List[Dict[str, Any]]] = {k: [] for k in category_limits}
 
-        for s in scored[1:]:
+        for s in scored:
+            if s.get("id") == one_thing.get("id") or s.get("title") == one_thing.get("title"):
+                continue  # Avoid duplicating the hero card in category bullets
             cat = s.get("category", "tech")
             if cat in sections and len(sections[cat]) < category_limits[cat]:
                 sections[cat].append(s)
@@ -225,7 +306,7 @@ class RelevanceRanker:
         return {
             "one_thing_to_know": one_thing,
             "sections": active_sections,
-            "all_ranked": scored[:10]
+            "all_ranked": scored[:15]
         }
 
     @classmethod

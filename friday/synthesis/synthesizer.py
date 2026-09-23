@@ -5,6 +5,7 @@ Generates personalized 5-minute comprehensive executive briefings tailored to Ke
 All timings strictly in IST.
 """
 
+import re
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 from friday.config import USER_NAME, get_ist_now
@@ -48,70 +49,90 @@ class BriefingSynthesizer:
 
     @classmethod
     def generate_why_it_matters(cls, story: Dict[str, Any]) -> str:
-        """Tailors takeaways directly to Keertivaas's professional and academic focus."""
+        """
+        Dynamically synthesizes the actual relevance to Keertivaas based on real story content,
+        not rigid category labels.
+        """
         cat = story.get("category", "")
-        title = story.get("title", "").lower()
-        summary = story.get("summary", "").lower()
-        text = f"{title} {summary}"
+        title = story.get("title", "").strip()
+        summary = story.get("summary", "").strip()
+        text = f"{title} {summary}".lower()
 
-        if cat == "ai":
-            if any(k in text for k in ["open source", "weights", "llama", "deepseek", "qwen", "mistral"]):
-                return "Expands state-of-the-art open weights; directly viable for local inference and private agent pipelines."
-            elif any(k in text for k in ["agent", "agents", "reasoning", "coding", "copilot", "autonomous", "swe-bench"]):
-                return "Material milestone in autonomous agent architectures; directly relevant to your daily SDE work and FRIDAY."
-            elif any(k in text for k in ["nvidia", "chip", "datacenter", "tpu", "gpu", "blackwell", "semiconductor"]):
-                return "Compute infrastructure inflection: sets pricing and availability bounds for production model training."
-            elif any(k in text for k in ["anthropic", "claude", "openai", "gpt", "gemini", "deepmind"]):
-                return "Frontier lab benchmark advance: raises capability ceilings for complex reasoning and tool execution."
-            return "Key progression in generative AI capabilities affecting tooling and production architectures."
+        # 1. Enterprise SaaS & Software Business (Zoho, Freshworks, B2B SaaS, Cloud Platforms)
+        if any(k in text for k in ["zoho", "freshworks", "vertical saas", "saas", "enterprise software", "b2b software", "crm", "erp", "cloud software"]):
+            if "vertical" in text:
+                return "Enterprise SaaS strategy shift: vertical specialization unlocks higher ACVs and structural defensibility against horizontal suites."
+            return "Key SaaS ecosystem movement: directly relevant to Indian B2B enterprise software scaling and platform economics."
 
-        elif cat == "engineering":
-            if any(k in text for k in ["react", "next.js", "frontend", "ui", "component", "css", "bundle", "rendering", "vdom"]):
-                return "Direct frontend architecture impact: affects React paradigms, rendering performance, and client state design."
-            elif any(k in text for k in ["rust", "golang", "copilot", "developer productivity", "ci/cd", "tooling", "typescript"]):
-                return "High-yield engineering efficiency update: refines developer velocity and system reliability for senior SDE stacks."
-            return "Senior engineering update with direct relevance to modern full-stack web architectures and dev productivity."
+        # 2. AI Coding Agents & Autonomous Software Engineering
+        if any(k in text for k in ["coding agent", "swe-bench", "copilot", "cursor", "devin", "autonomous agent", "agentic", "agent framework"]):
+            return "High-impact autonomous coding evolution: directly reshapes day-to-day software engineering velocity and your FRIDAY agent architecture."
 
-        elif cat == "mtech":
-            if any(k in text for k in ["attention", "transformer", "social reasoning", "graph", "retrieval", "rag", "eval"]):
-                return "Worth studying for your MTech: introduces a distinct architectural or empirical approach to NLP/LLMs."
-            return "Notable arXiv NLP research: provides theoretical grounding or novel benchmarking relevant to your MTech coursework."
+        # 3. Frontier Models & LLM Capabilities
+        if any(k in text for k in ["openai", "gpt-4", "gpt-5", "claude", "anthropic", "gemini", "deepseek", "qwen", "mistral", "llama", "frontier model"]):
+            return "Frontier LLM capability leap: raises reasoning and multi-step tool-use benchmarks for modern production engineering."
 
-        elif cat == "tamil_nadu":
-            if any(k in text for k in ["rain", "monsoon", "flood", "weather", "cyclone", "waterlogging", "storm"]):
-                return "Do I need to care tomorrow? YES: Active rain advisory — anticipate waterlogging and plan commute accordingly."
-            elif any(k in text for k in ["metro", "traffic", "flyover", "bus", "transport", "transit", "road"]):
-                return "Chennai transit alert: direct impact on urban commute corridors and municipal transport."
-            elif any(k in text for k in ["power", "shutdown", "water", "civic", "corporation", "chennai"]):
-                return "Chennai civic advisory: service disruption or infrastructure maintenance affecting local routines."
-            return "Regional governance shift: monitors state policy adjustments and public infrastructure progress in Tamil Nadu."
+        # 4. Open-Source AI & Model Weights
+        if any(k in text for k in ["open source", "open weights", "hugging face", "local inference", "ollama", "vllm"]):
+            return "Expands state-of-the-art open weights; directly viable for local execution and private, zero-data-leakage pipelines."
 
-        elif cat == "india":
-            if any(k in text for k in ["rbi", "inflation", "gdp", "interest rate", "repo", "budget", "tax"]):
-                return "Monetary and macroeconomic lever: directly affects domestic liquidity, corporate borrowing, and index momentum."
-            elif any(k in text for k in ["supreme court", "high court", "legal", "constitution", "verdict"]):
-                return "Significant constitutional/legal precedent shaping regulatory compliance and governance standards in India."
-            elif any(k in text for k in ["ukraine", "wheat", "trade", "oil", "export", "import", "sanction", "supply"]):
-                return "Commodity and foreign trade impact: directly influences domestic supply chains and food inflation."
-            elif any(k in text for k in ["election", "parliament", "bill", "lok sabha", "policy"]):
-                return "Central policy development influencing industrial incentives and national statutory framework."
-            return "Factual national development: tracks material changes in domestic economic and statutory posture."
+        # 5. AI Hardware, Chips & Datacenter Compute
+        if any(k in text for k in ["nvidia", "blackwell", "tpu", "gpu", "h100", "b200", "semiconductor", "tsmc", "asml", "intel"]):
+            return "Hardware compute inflection: sets pricing and capacity bounds for production-scale model training and enterprise inference."
 
-        elif cat == "world":
-            if any(k in text for k in ["war", "conflict", "strike", "missile", "military", "israel", "gaza", "houthis", "iran", "ukraine", "russia"]):
-                return "Elevates geopolitical risk premium across international shipping lanes and energy supply lines."
-            elif any(k in text for k in ["china", "taiwan", "tariff", "trade war", "sanction"]):
-                return "Strategic trade and semiconductor friction point with direct ramifications for global tech markets."
-            elif any(k in text for k in ["fed", "rate cut", "powell", "treasury", "dollar", "inflation"]):
-                return "Global macro anchor: shifts US Dollar Index and sets cross-border capital flow trajectories into emerging markets."
-            elif any(k in text for k in ["election", "parliament", "vote", "summit", "treaty"]):
-                return "International diplomatic alignment shift influencing bilateral pacts and multinational trade accords."
-            return "Major global event: material change in international diplomacy or macroeconomic stability."
+        # 6. Frontend & Web Ecosystem (React / Next.js / UI Performance)
+        if any(k in text for k in ["react", "next.js", "frontend", "vdom", "bundler", "vite", "turbopack", "typescript", "server components", "ui component"]):
+            return "Direct frontend architecture impact: affects React paradigms, client-side rendering performance, and web state management."
 
-        elif cat == "wildcard":
-            return "Consumer tech / entertainment highlight: notable ecosystem release or culture pulse."
+        # 7. Systems Engineering & Developer Tooling
+        if any(k in text for k in ["rust", "golang", "developer productivity", "ci/cd", "kubernetes", "profiling", "devops", "compiler"]):
+            return "High-yield engineering efficiency update: refines developer velocity and system reliability for senior SDE stacks."
 
-        return "Material intelligence signal requiring executive awareness."
+        # 8. MTech / Academic NLP Research & Neural Architectures
+        if any(k in text for k in ["arxiv", "cs.cl", "cs.ai", "attention", "transformer", "social reasoning", "rag", "retrieval", "fine-tuning", "loss function"]):
+            return "Key academic research signal: presents novel architectural mechanisms or empirical findings relevant to your MTech coursework."
+
+        # 9. Severe Weather, Monsoon & Commute Disruptions in Chennai
+        if any(k in text for k in ["cyclone", "monsoon", "waterlogging", "heavy rain", "red alert", "orange alert", "flood", "storm", "weather alert"]):
+            return "Do I need to care tomorrow? YES: Active rain/weather advisory — anticipate waterlogging and plan commute accordingly."
+
+        # 10. Chennai Transit & Municipal Infrastructure
+        if any(k in text for k in ["chennai metro", "cmrl", "flyover", "mtc", "suburban train", "chennai airport", "omr", "ecr", "porur", "guindy", "tambaram"]):
+            return "Chennai transit corridor alert: urban infrastructure work directly altering local travel times and transit corridors."
+
+        # 11. Minor Local Civic Maintenance (Pond, Park, Museum)
+        if any(k in text for k in ["pond", "park", "museum", "statue", "flower show", "cleaning drive", "lake restoration"]):
+            return "Neighborhood civic conservation: municipal restoration and public space maintenance in Chennai."
+
+        # 12. Indian Macroeconomics, Rates & Monetary Policy
+        if any(k in text for k in ["rbi", "repo rate", "inflation", "gdp", "interest rate", "fiscal deficit", "sebi", "banking"]):
+            return "Macroeconomic liquidity driver: directly steers corporate borrowing costs, currency stability, and domestic equity liquidity."
+
+        # 13. Supreme Court & Constitutional Jurisprudence
+        if any(k in text for k in ["supreme court", "high court", "constitution", "verdict", "cji", "legal", "fundamental right"]):
+            return "Significant constitutional precedent: establishes binding judicial doctrine and statutory compliance standards in India."
+
+        # 14. Geopolitics & Global Conflict
+        if any(k in text for k in ["war", "strike", "missile", "military", "israel", "gaza", "houthis", "iran", "ukraine", "russia", "ceasefire"]):
+            return "Elevates geopolitical risk premium across international shipping corridors and global energy supply lines."
+
+        # 15. Global Trade, Tariffs & Commodity Supply Chains
+        if any(k in text for k in ["wheat", "oil", "opec", "grain", "tariff", "export ban", "sanction", "trade war"]):
+            return "Global commodity & supply chain disruption: pressures international trade flows with potential inflation risks."
+
+        # 16. International Diplomacy & Summits
+        if any(k in text for k in ["summit", "bilateral", "modi", "biden", "trump", "putin", "xi jinping", "quad", "brics"]):
+            return "Strategic diplomatic re-alignment: recalibrates multinational coalitions, trade access, and geopolitical equilibrium."
+
+        # 17. Consumer Tech & Gaming
+        if any(k in text for k in ["gaming", "playstation", "xbox", "nintendo", "steam", "smartphone", "iphone", "pixel", "apple watch"]):
+            return "Consumer tech / interactive entertainment pulse: notable hardware release or consumer product cycle milestone."
+
+        # 18. Dynamic Topic Fallback (NEVER a blind static category sentence!)
+        clean_title = re.sub(r"[^\w\s]", "", title)
+        words = [w for w in clean_title.split() if len(w) > 3 and w.lower() not in ("with", "from", "that", "this", "about", "after", "into", "their", "have", "been", "says", "more", "will")]
+        topic_phrase = " ".join(words[:4]) if words else "this development"
+        return f"Material industry signal regarding {topic_phrase}: warrants executive awareness for strategic planning."
 
     @classmethod
     def format_html_briefing(cls, briefing_data: Dict[str, Any]) -> str:

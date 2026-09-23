@@ -122,7 +122,7 @@ class AgentOrchestrator:
             grouped = RelevanceRanker.rank_and_group(deduped)
             hero = grouped.get("one_thing_to_know")
             if hero:
-                why = hero.get("why_it_matters") or "Signals a major shift in tech, macro, or regional landscape."
+                why = hero.get("why_it_matters") or BriefingSynthesizer.generate_why_it_matters(hero)
                 resp = f"⭐ ONE THING YOU SHOULD KNOW TODAY:\n\n**{hero.get('title')}**\nSource: {hero.get('primary_source')}\n\n💡 Why it matters to you:\n{why}"
             else:
                 resp = "⭐ ONE THING YOU SHOULD KNOW TODAY:\nAll primary systems and markets are operating steadily without high-impact anomalies."
