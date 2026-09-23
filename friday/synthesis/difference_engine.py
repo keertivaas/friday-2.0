@@ -103,13 +103,11 @@ class DifferenceEngine:
         # Detect deltas
         diff_data = cls.detect_differences(morning_brief, current_market, current_weather, ranked_stories)
 
-        # Prioritize new stories over repeat ones
-        stories_to_include = diff_data.get("new_stories", [])
-        if len(stories_to_include) < 5:
-            # Add updated or highest-ranking remaining stories
-            for s in ranked_stories:
-                if s not in stories_to_include and len(stories_to_include) < 6:
-                    stories_to_include.append(s)
+        # Prioritize new stories over repeat ones, ensuring full candidate pool across categories
+        stories_to_include = list(diff_data.get("new_stories", []))
+        for s in ranked_stories:
+            if s not in stories_to_include:
+                stories_to_include.append(s)
 
         # Group stories into dynamic sections and select "One Thing To Know"
         from friday.relevance.ranker import RelevanceRanker

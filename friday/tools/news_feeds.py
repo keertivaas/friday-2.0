@@ -12,6 +12,7 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from friday.config import RSS_FEEDS, get_ist_now
 
+import re
 logger = logging.getLogger(__name__)
 
 def clean_html(text: str) -> str:
@@ -21,6 +22,35 @@ def clean_html(text: str) -> str:
     soup = BeautifulSoup(text, "html.parser")
     clean = soup.get_text(separator=" ")
     return " ".join(clean.split()).strip()
+
+def clean_summary_text(text: str, category: str = "") -> str:
+    """Strips feed metadata prefixes and formats a readable executive summary without mid-word cutting."""
+    clean = clean_html(text)
+    if not clean:
+        return ""
+
+    # Strip arXiv prefix noise like "arXiv:2609.25284v1 Announce Type: new Abstract: "
+    if "abstract:" in clean.lower():
+        parts = re.split(r"abstract:\s*", clean, flags=re.IGNORECASE)
+        if len(parts) > 1 and len(parts[1].strip()) > 30:
+            clean = parts[1].strip()
+
+    clean = re.sub(r"^announce type:\s*\w+\s*", "", clean, flags=re.IGNORECASE).strip()
+
+    # Smart truncate at sentence or word boundary without chopping words
+    max_len = 340
+    if len(clean) > max_len:
+        truncated = clean[:max_len]
+        last_period = truncated.rfind(". ")
+        if last_period > 160:
+            clean = truncated[:last_period + 1].strip()
+        else:
+            last_space = truncated.rfind(" ")
+            if last_space > 0:
+                clean = truncated[:last_space].strip() + "..."
+            else:
+                clean = truncated + "..."
+    return clean
 
 class NewsFeedTool:
     """Fetches and standardizes real-time news items from curated RSS feeds."""
@@ -36,6 +66,8 @@ class NewsFeedTool:
             source_name = feed_title
             if "bbc" in url.lower():
                 source_name = "BBC News"
+            elif "aljazeera" in url.lower():
+                source_name = "Al Jazeera"
             elif "thehindu" in url.lower():
                 source_name = "The Hindu"
             elif "indianexpress" in url.lower():
@@ -54,12 +86,18 @@ class NewsFeedTool:
                 source_name = "The Verge"
             elif "hnrss" in url.lower() or "ycombinator" in url.lower():
                 source_name = "Hacker News"
+            elif "arxiv" in url.lower():
+                source_name = "arXiv AI / NLP"
+            elif "github.blog" in url.lower():
+                source_name = "GitHub Engineering"
+            elif "ign" in url.lower():
+                source_name = "IGN"
 
             for entry in feed.entries[:12]:
                 title = clean_html(entry.get("title", ""))
                 link = entry.get("link", "")
                 raw_summary = entry.get("summary", entry.get("description", ""))
-                summary = clean_html(raw_summary)
+                summary = clean_summary_text(raw_summary, category=category)
 
                 if not title or not link:
                     continue
@@ -76,7 +114,7 @@ class NewsFeedTool:
                     "id": content_hash,
                     "title": title,
                     "url": link,
-                    "summary": summary[:350] if summary else title,
+                    "summary": summary if summary else title,
                     "source": source_name,
                     "category": category,
                     "published_at": pub_date,

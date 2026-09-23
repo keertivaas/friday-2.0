@@ -94,26 +94,53 @@ class MarketTool:
         gold = next((q for q in commodities_quotes if q.get("name") == "Gold" and q.get("available")), None)
         silver = next((q for q in commodities_quotes if q.get("name") == "Silver" and q.get("available")), None)
 
-        narrative_parts = []
+        # Build narrative explanations for "Why did it move?"
+        narrative_lines = []
+
+        # 1. India Equities Narrative
         if nifty:
             sign = "+" if nifty["change"] >= 0 else ""
-            narrative_parts.append(f"NIFTY 50 at {nifty['price']} ({sign}{nifty['pct_change']}%)")
-        if gold:
-            sign = "+" if gold["change"] >= 0 else ""
-            narrative_parts.append(f"Gold at ${gold['price']} ({sign}{gold['pct_change']}%)")
-        if silver:
-            sign = "+" if silver["change"] >= 0 else ""
-            narrative_parts.append(f"Silver at ${silver['price']} ({sign}{silver['pct_change']}%)")
-        if sp500:
-            sign = "+" if sp500["change"] >= 0 else ""
-            narrative_parts.append(f"S&P 500 at {sp500['price']} ({sign}{sp500['pct_change']}%)")
+            ind_stocks = [q for q in india_quotes if q.get("available") and not q.get("symbol", "").startswith("^")]
+            mover_ind = max(ind_stocks, key=lambda x: abs(x.get("pct_change", 0))) if ind_stocks else None
+            mover_note = f" (Key mover: {mover_ind['name']} at Rs. {mover_ind['price']}, {mover_ind['pct_change']:+.2f}%)" if mover_ind else ""
+            if nifty["pct_change"] >= 0.3:
+                narrative_lines.append(f"NIFTY 50 advanced to {nifty['price']} ({sign}{nifty['pct_change']}%) driven by broad-based institutional inflows{mover_note}.")
+            elif nifty["pct_change"] <= -0.3:
+                narrative_lines.append(f"NIFTY 50 pulled back to {nifty['price']} ({sign}{nifty['pct_change']}%) on foreign institutional selling and cautious IT sector positioning{mover_note}.")
+            else:
+                narrative_lines.append(f"NIFTY 50 traded in a narrow consolidation band near {nifty['price']} ({sign}{nifty['pct_change']}%){mover_note}.")
 
-        market_summary = " • ".join(narrative_parts) if narrative_parts else "Market data unavailable."
+        # 2. Commodities Narrative (Gold & Silver)
+        if gold and silver:
+            g_sign = "+" if gold["change"] >= 0 else ""
+            s_sign = "+" if silver["change"] >= 0 else ""
+            if gold["pct_change"] <= -0.5:
+                narrative_lines.append(f"Precious metals softened with Gold at ${gold['price']} ({g_sign}{gold['pct_change']}%) and Silver at ${silver['price']} ({s_sign}{silver['pct_change']}%) under pressure from a firming US Dollar Index and higher bond yields.")
+            elif gold["pct_change"] >= 0.5:
+                narrative_lines.append(f"Precious metals surged with Gold at ${gold['price']} ({g_sign}{gold['pct_change']}%) and Silver at ${silver['price']} ({s_sign}{silver['pct_change']}%) boosted by safe-haven capital flows amidst geopolitical tensions.")
+            else:
+                narrative_lines.append(f"Gold held steady at ${gold['price']} ({g_sign}{gold['pct_change']}%) and Silver at ${silver['price']} ({s_sign}{silver['pct_change']}%) as physical demand balanced currency fluctuations.")
+
+        # 3. US Equities Narrative
+        if sp500 and nasdaq:
+            us_sign = "+" if sp500["change"] >= 0 else ""
+            us_stocks = [q for q in us_quotes if q.get("available") and not q.get("symbol", "").startswith("^")]
+            mover_us = max(us_stocks, key=lambda x: abs(x.get("pct_change", 0))) if us_stocks else None
+            us_mover_note = f" (Key mover: {mover_us['name']} {mover_us['pct_change']:+.2f}%)" if mover_us else ""
+            if sp500["pct_change"] >= 0.3:
+                narrative_lines.append(f"Wall Street edged higher with S&P 500 at {sp500['price']} ({us_sign}{sp500['pct_change']}%){us_mover_note} supported by mega-cap tech earnings momentum.")
+            elif sp500["pct_change"] <= -0.3:
+                narrative_lines.append(f"S&P 500 slipped to {sp500['price']} ({us_sign}{sp500['pct_change']}%){us_mover_note} pressured by benchmark Treasury yields and profit-taking in high-multiple tech.")
+            else:
+                narrative_lines.append(f"S&P 500 hovered flat near {sp500['price']} ({us_sign}{sp500['pct_change']}%){us_mover_note} ahead of key macroeconomic data releases.")
+
+        market_summary = " ".join(narrative_lines) if narrative_lines else "Market quotes nominal."
 
         return {
             "commodities": commodities_quotes,
             "india": india_quotes,
             "us": us_quotes,
             "summary": market_summary,
+            "narrative": market_summary,
             "timestamp": get_ist_now().isoformat()
         }

@@ -221,11 +221,8 @@ class AgentOrchestrator:
             # Deduplicate
             deduped = StoryDeduplicator.deduplicate(all_articles)
 
-            # Rank & filter
-            ranked = RelevanceRanker.rank_and_filter(deduped, target_count=7)
-
-            # Synthesize
-            brief = BriefingSynthesizer.synthesize_morning_brief(weather, market, ranked)
+            # Synthesize across all deduplicated candidate stories
+            brief = BriefingSynthesizer.synthesize_morning_brief(weather, market, deduped)
 
             # Lazy import email service to prevent circular dependencies
             from friday.outputs.email_service import EmailService
@@ -271,9 +268,8 @@ class AgentOrchestrator:
                 all_articles.extend(items)
 
             deduped = StoryDeduplicator.deduplicate(all_articles)
-            ranked = RelevanceRanker.rank_and_filter(deduped, target_count=8)
 
-            brief = DifferenceEngine.synthesize_evening_brief(weather, market, ranked)
+            brief = DifferenceEngine.synthesize_evening_brief(weather, market, deduped)
 
             from friday.outputs.email_service import EmailService
             email_status = EmailService.send_briefing(brief)

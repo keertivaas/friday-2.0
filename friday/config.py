@@ -97,7 +97,7 @@ RSS_FEEDS = {
     "world": [
         "http://feeds.bbci.co.uk/news/world/rss.xml",
         "https://www.thehindu.com/news/international/feeder/default.rss",
-        "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms"
+        "https://www.aljazeera.com/xml/rss/all.xml"
     ],
     "india": [
         "https://www.thehindu.com/news/national/feeder/default.rss",

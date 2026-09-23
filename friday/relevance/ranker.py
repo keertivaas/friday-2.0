@@ -25,7 +25,8 @@ HIGH_IMPACT_KEYWORDS = {
 LOW_VALUE_PATTERNS = [
     r"horoscope", r"zodiac", r"lottery", r"celebrity", r"dating", r"box office",
     r"photo gallery", r"fashion", r"viral video", r"soap opera", r"cricket score live updates",
-    r"web stories", r"sponsored", r"advertisement"
+    r"web stories", r"sponsored", r"advertisement", r"gofundme", r"votes to dissolve",
+    r"shifts a week to afford", r"pet dog", r"stolen car", r"lottery winner"
 ]
 
 class RelevanceRanker:
