@@ -16,3 +16,6 @@ venv/
 # Audio scratch
 *.wav
 *.mp3
+
+# Local notes & handover
+HANDOVER.md
