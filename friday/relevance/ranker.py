@@ -10,6 +10,7 @@ from typing import List, Dict, Any, Optional
 from friday.memory.db import get_db_connection
 from friday.memory.profile import UserProfile
 from friday.config import get_ist_now
+from friday.relevance.voting import TopicVotingCommittee
 
 HIGH_IMPACT_KEYWORDS = {
     # Geopolitics & Macro
@@ -154,6 +155,29 @@ class RelevanceRanker:
         return min(10.0, score)
 
     @classmethod
+    def _compute_semantic_score(cls, story: Dict[str, Any], profile: Dict[str, Any]) -> float:
+        """
+        Semantic Reranker: Measures conceptual alignment between story content
+        and Keertivaas's technical, academic, and regional profile vectors.
+        """
+        text = f"{story.get('title', '')} {story.get('summary', '')}".lower()
+        semantic_score = 0.0
+
+        profile_vectors = {
+            "ai_mtech": ["deep learning", "neural", "attention", "transformer", "llm", "reasoning", "benchmark", "quantization", "weights", "arxiv", "cs.ai", "cs.cl", "agentic", "inference", "swe-bench"],
+            "engineering": ["react", "typescript", "architecture", "compiler", "runtime", "distributed", "kubernetes", "backend", "frontend", "concurrency", "performance", "api"],
+            "macro_markets": ["nifty", "sensex", "rbi", "fed", "inflation", "gold", "silver", "semiconductor", "yields", "repo rate"],
+            "regional_transit": ["chennai", "metro", "transit", "cmrl", "weather", "cyclone", "rainfall", "tamil nadu"]
+        }
+
+        for domain, terms in profile_vectors.items():
+            matches = sum(1 for term in terms if term in text)
+            if matches > 0:
+                semantic_score += min(matches * 1.5, 4.0)
+
+        return min(10.0, semantic_score)
+
+    @classmethod
     def get_seen_article_hashes(cls) -> set:
         """Retrieves hashes of articles featured in previous briefings from SQLite."""
         seen = set()
@@ -172,7 +196,7 @@ class RelevanceRanker:
 
     @classmethod
     def score_story(cls, story: Dict[str, Any], profile: Dict[str, Any], seen_hashes: set) -> float:
-        """Computes composite relevance score."""
+        """Computes composite relevance score including semantic profile matching."""
         importance = cls._compute_importance(story)
         user_interest = cls._compute_user_interest(story, profile.get("interests", []))
         novelty = cls._compute_novelty(story, seen_hashes)
@@ -181,8 +205,9 @@ class RelevanceRanker:
         personal_relevance = cls._compute_personal_relevance(
             story, profile.get("location", ""), profile.get("watchlists", {})
         )
+        semantic_relevance = cls._compute_semantic_score(story, profile)
 
-        total_score = importance + user_interest + novelty + recency + confidence + personal_relevance
+        total_score = importance + user_interest + novelty + recency + confidence + personal_relevance + semantic_relevance
         return round(total_score, 2)
 
     @classmethod
@@ -271,13 +296,17 @@ class RelevanceRanker:
         # Sort descending by score
         scored.sort(key=lambda x: x["relevance_score"], reverse=True)
 
-        # 1. Select ⭐ "One Thing You Should Know" using Cross-Domain Information-Value comparison
-        hero_candidates = [s for s in scored if cls.compute_hero_score(s) > 0]
-        if hero_candidates:
-            hero_candidates.sort(key=lambda x: cls.compute_hero_score(x), reverse=True)
-            one_thing = hero_candidates[0]
+        # 1. Select ⭐ "One Thing You Should Know" using 3-Model Voting Committee (Mixture-of-Judges)
+        hero_pool = [s for s in scored if cls.compute_hero_score(s) > 0]
+        voting_verdict = ""
+        if hero_pool:
+            vote_result = TopicVotingCommittee.vote_and_rank(hero_pool[:8])
+            one_thing = vote_result.get("hero_story") or hero_pool[0]
+            voting_verdict = vote_result.get("committee_verdict", "")
         else:
-            one_thing = scored[0]
+            vote_result = TopicVotingCommittee.vote_and_rank(scored[:8])
+            one_thing = vote_result.get("hero_story") or scored[0]
+            voting_verdict = vote_result.get("committee_verdict", "")
 
         # 2. Allocate remaining items to dynamic categories
         category_limits = {
@@ -306,6 +335,7 @@ class RelevanceRanker:
         return {
             "one_thing_to_know": one_thing,
             "sections": active_sections,
+            "committee_verdict": voting_verdict,
             "all_ranked": scored[:15]
         }
 

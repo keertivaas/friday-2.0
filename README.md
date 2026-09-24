@@ -4,31 +4,38 @@
 FRIDAY is an autonomous, serverless-ready personal intelligence core that runs on free/near-free infrastructure. It combines specialized agents, live multi-source feeds, a multi-signal relevance engine, difference-detection synthesis, voice & text interaction, persistent SQLite memory, and a futuristic sci-fi HUD web dashboard.
 
 ---
-
 ## Key Features
 
 1. **Autonomous Scheduled Intelligence (2 Jobs/Day)**:
-   - **09:00 IST Morning Brief**: Ingests overnight developments across World, India, Tamil Nadu/Chennai, Markets, and AI/Tech. Integrates real-time Chennai weather and commute advisory.
-   - **19:00 IST Evening Diff Brief**: Employs the **Difference Engine** to detect what materially changed since 09:00 IST, market closing deltas, and evening updates.
-2. **Specialized Agent Mesh**:
+   - **10:00 IST Morning Brief**: Ingests overnight developments across World, India, Tamil Nadu/Chennai, Markets (including Gold/Silver), and AI/Tech. Integrates real-time Chennai weather and commute advisory.
+   - **19:00 IST Evening Diff Brief**: Employs the **Difference Engine** to detect what materially changed since 10:00 IST, market closing deltas, and evening updates.
+2. **🗳️ 3-Model Topic Voting Committee ("Mixture-of-Judges")**:
+   - Rather than relying on a single scoring model, candidates are independently scored by 3 expert evaluator personas:
+     - **Judge Tech:** Evaluates algorithmic depth, open weights (DeepSeek, LLaMA), SWE-bench benchmarks, React/TypeScript architecture, and arXiv papers.
+     - **Judge Macro:** Evaluates systemic economic impact, RBI/SEBI policy, Gold/Silver commodities, and semiconductor supply chains.
+     - **Judge Pragmatic:** Evaluates immediate everyday utility, Chennai transit & severe rain/cyclone alerts, and enforces anti-triviality.
+   - Borda Count and weighted consensus determine the **"One Thing You Should Know"** Hero Card, complete with a visible scoring breakdown.
+3. **Specialized Agent Mesh & Agentic Critic Loop**:
    - 🌍 **News Agent**: Monitors global, national, and Tamil Nadu/Chennai regional developments.
-   - 📈 **Market Agent**: Live quotes and movement analysis for NSE/BSE (NIFTY 50, SENSEX, TCS, Infosys, Reliance) and US markets (S&P 500, NASDAQ, NVIDIA, Apple, Microsoft).
-   - 🤖 **AI & Tech Agent**: Tracks frontier AI labs (OpenAI, Anthropic, Google DeepMind, Meta), open-weight models (Llama, DeepSeek, Qwen), reasoning agents, and dev tools.
+   - 📈 **Market Agent**: Live quotes and narrative analysis for Commodities (Gold, Silver), Indian indices (NIFTY 50, SENSEX), and US Tech equities (NVIDIA, Google, Microsoft, Apple, Tesla).
+   - 🤖 **AI & Tech Agent**: Tracks frontier AI labs, open-weight model releases, coding agents, and arXiv NLP preprints.
    - 🌤 **Weather Agent**: Real-time Chennai weather, precipitation probabilities, and commute advisories via Open-Meteo.
-   - 🔬 **Research Agent**: Deep investigation agent that cross-checks sources, separates verified facts from claims, and compiles structured analytical briefs.
-   - 🧠 **Agent Orchestrator**: Parses natural user intent and dispatches to specialized agents.
-3. **Relevance Engine & Story Deduplication**:
-   - Identifies when multiple newsrooms (e.g. Reuters, The Hindu, BBC) report on the same underlying event and merges them into a single cross-verified story with multiple citations.
-   - Implements the multi-signal ranking formula:
-     $$\text{Score} = \text{Importance} + \text{UserInterest} + \text{Novelty} + \text{Recency} + \text{Confidence} + \text{PersonalRelevance}$$
-   - Filters out clickbait and fluff to deliver 5–8 high-impact stories with actionable "Why It Matters" breakdowns.
-4. **Open-Model Inference on Demand**:
-   - Hugging Face Inference API client (`meta-llama/Llama-3.2-3B-Instruct` / `Qwen/Qwen2.5-7B-Instruct`).
-   - Resilient built-in heuristic synthesis fallback ensures FRIDAY operates 100% reliably offline or without API keys.
-5. **Multi-Modal Output Layer**:
-   - **Voice**: In-browser Web Speech API and local Text-to-Speech via `pyttsx3` with female voice profile.
-   - **Email**: Responsive HTML briefings sent via SMTP or archived in local SQLite outbox.
-   - **Cyber-HUD Web Dashboard**: Sci-fi Iron Man HUD interface with glowing telemetry ribbons, live weather card, visual orb visualizer, and briefing modal viewer.
+   - 🔬 **Research Agent**: Deep investigation agent that cross-checks sources and compiles structured analytical briefs.
+   - 🔍 **Critic Agent**: Two-pass self-reflection loop that verifies Anti-Triviality, checks severe Chennai weather alerts, and auto-corrects drafts before email dispatch.
+   - 🧠 **Agent Orchestrator**: Routes natural user intent across the agent mesh.
+4. **Relevance Engine & Semantic Reranker**:
+   - Identifies and merges duplicate reports across newsrooms into cross-verified stories.
+   - Profile-aware semantic vector matching against Keertivaas's profile (*Senior SDE, MTech AI/ML, Chennai*).
+5. **Ultra-Fast Multi-Provider LLM Client**:
+   - Supports **Groq** (`llama-3.3-70b-versatile` / `llama-3.1-8b-instant`), **Cerebras** (`llama3.1-70b`), **Gemini** (`gemini-2.0-flash`), and **Hugging Face** router.
+   - Resilient built-in heuristic synthesis fallback ensures FRIDAY operates 100% reliably offline or without API keys with $0 spend.
+6. **Multi-Modal Output Layer**:
+   - **🎙️ Neural Voice Podcast**: Microsoft Edge Neural TTS (`edge-tts`) generates high-fidelity 2-minute MP3 executive podcasts without any API keys.
+   - **💬 Interactive Telegram Bot**: Two-way conversational interface supporting `/brief`, `/hero`, `/market`, `/weather`, and freeform natural queries.
+   - **📧 Email**: Responsive, email-safe 4-column HTML briefs sent via SMTP.
+   - **🌐 Cyber-HUD Web Dashboard**: Sci-fi Iron Man HUD interface with glowing telemetry ribbons, live weather card, visual orb visualizer, and briefing modal viewer.
+7. **QLoRA Fine-Tuning Exporter**:
+   - Tool (`scripts/export_training_data.py`) to convert historical briefing archives into Alpaca / ShareGPT JSONL pairs for fine-tuning open-source LLMs on Google Colab or Ollama.
 
 ---
 
@@ -37,14 +44,17 @@ FRIDAY is an autonomous, serverless-ready personal intelligence core that runs o
 ```text
 Friday 2.0/
 ├── friday/
-│   ├── config.py              # Configuration, IST timezone, watchlists, RSS feeds
+│   ├── config.py              # Configuration, IST timezone, watchlists, RSS feeds, API keys
 │   ├── app.py                 # Flask REST API server & Cloud Run entrypoint
 │   ├── cli.py                 # Interactive terminal interface & job triggers
+│   ├── bot/                   # Interactive Telegram Bot interface
+│   │   ├── __init__.py
+│   │   └── telegram_bot.py
 │   ├── memory/                # SQLite engine, profile, state & diff tracking
 │   │   ├── db.py
 │   │   ├── profile.py
 │   │   └── state.py
-│   ├── tools/                 # Weather, Market, News RSS, Web Search tools
+│   ├── tools/                 # Weather, Market (Gold/Silver), News RSS, Web Search tools
 │   │   ├── weather.py
 │   │   ├── market.py
 │   │   ├── news_feeds.py
@@ -56,26 +66,34 @@ Friday 2.0/
 │   │   ├── ai_tech_agent.py
 │   │   ├── weather_agent.py
 │   │   └── research_agent.py
-│   ├── relevance/             # Deduplication & multi-signal ranker
+│   ├── relevance/             # Deduplication, multi-signal ranker & 3-Model Committee
 │   │   ├── deduplicator.py
-│   │   └── ranker.py
-│   ├── synthesis/             # Briefing synthesizer & Difference Engine
-│   │   ├── synthesizer.py
+│   │   ├── ranker.py
+│   │   └── voting.py          # 3-Model Voting Committee (Mixture-of-Judges)
+│   ├── synthesis/             # Briefing synthesizer, Critic loop & Difference Engine
+│   │   ├── synthesizer.py     # Two-pass drafter + critic reflector
+│   │   ├── schemas.py         # Pydantic guided decoding data models
 │   │   └── difference_engine.py
-│   ├── llm/                   # Hugging Face client & system prompts
+│   ├── llm/                   # Multi-provider client (Groq, Cerebras, HF, Gemini)
 │   │   ├── client.py
 │   │   └── prompts.py
-│   ├── outputs/               # SMTP email dispatcher & pyttsx3 voice engine
+│   ├── outputs/               # Email service, Edge-TTS audio engine & voice
 │   │   ├── email_service.py
-│   │   └── voice_engine.py
-│   ├── scheduler/             # 09:00 & 19:00 IST background runner
+│   │   ├── voice_engine.py
+│   │   └── audio.py           # Neural voice podcast generator
+│   ├── scheduler/             # Background runner
 │   │   └── runner.py
 │   └── web/                   # Cyber-HUD dashboard templates & static assets
 │       ├── templates/index.html
 │       └── static/css/style.css, js/app.js
+├── scripts/
+│   └── export_training_data.py # QLoRA instruction dataset exporter
+├── tests/
+│   ├── test_friday.py         # Core test suite
+│   └── test_phase3.py         # Phase 3 & 3-Model Committee test suite
 ├── run_friday.py              # Local server launcher
 ├── Dockerfile                 # Cloud Run CPU container definition
-├── requirements.txt           # Python dependencies
+├── requirements.txt           # Python dependencies (edge-tts, pydantic, etc.)
 └── .env.example               # Environment variables template
 ```
 
@@ -94,14 +112,24 @@ Open **`http://localhost:5000`** in your browser to access the full holographic 
 # Interactive voice/text terminal:
 python -m friday.cli
 
-# Trigger 09:00 IST Morning Briefing:
+# Trigger 10:00 IST Morning Briefing:
 python -m friday.cli morning
 
 # Trigger 19:00 IST Evening Difference Briefing:
 python -m friday.cli evening
 
+# Run Interactive Telegram Bot:
+python -m friday.bot.telegram_bot
+
+# Export QLoRA Fine-Tuning dataset:
+python scripts/export_training_data.py --format alpaca
+
 # Ask an ad-hoc question:
 python -m friday.cli ask "What is happening in AI today?"
+
+# Run complete test suites:
+python -m unittest tests/test_friday.py
+python -m unittest tests/test_phase3.py
 ```
 
 ---
@@ -140,10 +168,10 @@ python -m friday.cli ask "What is happening in AI today?"
      --allow-unauthenticated
    ```
 3. Set up Google Cloud Scheduler for the 2 daily jobs:
-   - **Morning Brief (09:00 IST)**:
+   - **Morning Brief (10:00 IST)**:
      ```bash
      gcloud scheduler jobs create http friday-morning-brief \
-       --schedule="0 9 * * *" \
+       --schedule="0 10 * * *" \
        --time-zone="Asia/Kolkata" \
        --uri="https://YOUR_CLOUD_RUN_URL/jobs/morning-brief" \
        --http-method=POST

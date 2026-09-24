@@ -9,9 +9,11 @@ pytz>=2024.1
 
 # Voice & Audio
 pyttsx3>=2.90
+edge-tts>=7.2.0
 
-# Open-source inference
+# Open-source inference & Validation
 huggingface_hub>=0.23.0
+pydantic>=2.0.0
 
 # Optional Server / Production
 gunicorn>=21.2.0

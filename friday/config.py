@@ -11,6 +11,8 @@ import pytz
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
+AUDIO_DIR = DATA_DIR / "audio"
+AUDIO_DIR.mkdir(exist_ok=True)
 DB_PATH = DATA_DIR / "friday.db"
 
 # Load .env file if present
@@ -40,7 +42,17 @@ PORT = int(os.getenv("PORT", "5000"))
 HOST = os.getenv("HOST", "0.0.0.0")
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
 
-# Inference / Open Model (Hugging Face)
+# Multi-Provider Inference (Groq / Cerebras / Hugging Face / Gemini / Local)
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "llama-3.1-8b-instant")
+
+CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY", "")
+CEREBRAS_MODEL = os.getenv("CEREBRAS_MODEL", "llama3.1-70b")
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+
 HF_TOKEN = os.getenv("HF_TOKEN", "")
 HF_MODEL = os.getenv("HF_MODEL", "meta-llama/Llama-3.2-3B-Instruct")
 HF_API_URL = f"https://api-inference.huggingface.co/models/{HF_MODEL}"
@@ -49,6 +61,13 @@ HF_FALLBACK_MODELS = [
     "mistralai/Mistral-7B-Instruct-v0.3",
     "google/gemma-2-2b-it"
 ]
+
+# Telegram Bot Interface
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+
+# Voice / TTS Output (Edge-TTS High Fidelity Neural Audio)
+EDGE_TTS_VOICE = os.getenv("EDGE_TTS_VOICE", "en-US-GuyNeural")
 
 # Email / Notification
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
