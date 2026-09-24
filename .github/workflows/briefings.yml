@@ -2,10 +2,10 @@ name: FRIDAY 2.0 Autonomous Briefing Dispatcher
 
 on:
   schedule:
-    # 10:00 AM IST (04:30 UTC)
-    - cron: '30 4 * * *'
-    # 19:00 IST (13:30 UTC)
-    - cron: '30 13 * * *'
+    # 10:02 AM IST (04:32 UTC) - off-peak minute avoids GitHub :30 queue congestion
+    - cron: '32 4 * * *'
+    # 19:02 IST (13:32 UTC) - off-peak minute avoids GitHub :30 queue congestion
+    - cron: '32 13 * * *'
   workflow_dispatch: # Allows manual trigger from GitHub web UI
 
 jobs:
