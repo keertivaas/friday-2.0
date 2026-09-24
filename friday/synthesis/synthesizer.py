@@ -10,6 +10,7 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime
 from friday.config import USER_NAME, get_ist_now
 from friday.relevance.ranker import RelevanceRanker
+from friday.relevance.embeddings import SemanticVectorEngine
 
 CATEGORY_TITLES = {
     "world": "🌍 WORLD",
@@ -58,8 +59,12 @@ class BriefingSynthesizer:
         summary = story.get("summary", "").strip()
         text = f"{title} {summary}".lower()
 
-        # 1. Enterprise SaaS & Software Business (Zoho, Freshworks, B2B SaaS, Cloud Platforms)
-        if any(k in text for k in ["zoho", "freshworks", "vertical saas", "saas", "enterprise software", "b2b software", "crm", "erp", "cloud software"]):
+        # 1. Enterprise SaaS & Software Business (Two-Key Handshake: Sparse entity + Dense semantic verification)
+        saas_sparse = any(re.search(rf"\b{pat}\b", text) for pat in ["zoho", "freshworks", "vertical saas", "enterprise software", "b2b software", "cloud software", "saas", "erp", "crm"])
+        saas_dense = SemanticVectorEngine.get_domain_affinity(text, "b2b_saas")
+        nlp_dense = SemanticVectorEngine.get_domain_affinity(text, "academic_nlp")
+
+        if saas_sparse and (saas_dense >= 0.15 or "zoho" in text or "freshworks" in text) and nlp_dense < 0.15:
             if "vertical" in text:
                 return "Enterprise SaaS strategy shift: vertical specialization unlocks higher ACVs and structural defensibility against horizontal suites."
             return "Key SaaS ecosystem movement: directly relevant to Indian B2B enterprise software scaling and platform economics."
@@ -89,7 +94,8 @@ class BriefingSynthesizer:
             return "High-yield engineering efficiency update: refines developer velocity and system reliability for senior SDE stacks."
 
         # 8. MTech / Academic NLP Research & Neural Architectures
-        if any(k in text for k in ["arxiv", "cs.cl", "cs.ai", "attention", "transformer", "social reasoning", "rag", "retrieval", "fine-tuning", "loss function"]):
+        nlp_sparse = any(k in text for k in ["arxiv", "cs.cl", "cs.ai", "attention", "transformer", "interpretive", "social reasoning", "rag", "retrieval", "fine-tuning", "loss function", "benchmark"])
+        if nlp_sparse or nlp_dense > 0.12:
             return "Key academic research signal: presents novel architectural mechanisms or empirical findings relevant to your MTech coursework."
 
         # 9. Severe Weather, Monsoon & Commute Disruptions in Chennai
@@ -101,7 +107,7 @@ class BriefingSynthesizer:
             return "Chennai transit corridor alert: urban infrastructure work directly altering local travel times and transit corridors."
 
         # 11. Minor Local Civic Maintenance (Pond, Park, Museum)
-        if any(k in text for k in ["pond", "park", "museum", "statue", "flower show", "cleaning drive", "lake restoration"]):
+        if any(re.search(rf"\b{w}\b", text) for w in ["pond", "park", "museum", "statue", "flower show", "cleaning drive", "lake restoration", "sapling", "heritage walk"]):
             return "Neighborhood civic conservation: municipal restoration and public space maintenance in Chennai."
 
         # 12. Indian Macroeconomics, Rates & Monetary Policy
@@ -109,7 +115,7 @@ class BriefingSynthesizer:
             return "Macroeconomic liquidity driver: directly steers corporate borrowing costs, currency stability, and domestic equity liquidity."
 
         # 13. Supreme Court & Constitutional Jurisprudence
-        if any(k in text for k in ["supreme court", "high court", "constitution", "verdict", "cji", "legal", "fundamental right"]):
+        if any(k in text for k in ["supreme court", "high court", "constitution", "constitutional court", "verdict", "cji", "legal", "fundamental right", "canons", "judicial reasoning"]):
             return "Significant constitutional precedent: establishes binding judicial doctrine and statutory compliance standards in India."
 
         # 14. Geopolitics & Global Conflict

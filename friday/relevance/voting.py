@@ -14,6 +14,7 @@ import json
 import logging
 from typing import Dict, Any, List, Optional, Tuple
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from friday.relevance.embeddings import SemanticVectorEngine
 from friday.llm.client import LLMClient
 
 logger = logging.getLogger(__name__)
@@ -39,13 +40,13 @@ JUDGE_PROMPTS = {
     )
 }
 
-# Negative and positive keyword signals for each perspective
+# Negative and positive keyword signals for sparse evaluation
 CRITERIA_KEYWORDS = {
     "tech": {
         "positive": [
             "deepseek", "llama", "openai", "anthropic", "gemini", "transformer", "arxiv", "gpu",
             "nvidia", "reasoning", "benchmark", "weights", "agent", "compiler", "react", "typescript",
-            "kernel", "quantization", "vllm", "fine-tuning", "rag", "neural", "open-source"
+            "kernel", "quantization", "vllm", "fine-tuning", "rag", "neural", "open-source", "swe-bench"
         ],
         "negative": ["celebrity", "bollywood", "fashion", "horoscope", "gossip", "renovation"]
     },
@@ -73,13 +74,14 @@ CRITERIA_KEYWORDS = {
 class TopicVotingCommittee:
     """
     Executes Mixture-of-Judges voting across candidate news articles
-    using either multi-provider LLMs or deterministic multi-criteria scoring.
+    combining dense semantic affinities, sparse lexical signals, and domain leverage.
     """
 
     @classmethod
     def score_heuristic_perspective(cls, story: Dict[str, Any], perspective: str) -> float:
         """
-        Calculates a calibrated 1.0 - 10.0 score for a story from a specific judge's perspective.
+        Calculates a calibrated 1.0 - 10.0 score combining dense semantic domain affinity
+        and sparse lexical entity signals.
         """
         title = story.get("title", "").lower()
         summary = story.get("summary", "").lower()
@@ -89,53 +91,73 @@ class TopicVotingCommittee:
         base_score = 5.0
 
         if perspective == "tech":
+            # 1. Sparse keyword check
             pos_matches = sum(1 for kw in CRITERIA_KEYWORDS["tech"]["positive"] if kw in full_text)
             neg_matches = sum(1 for kw in CRITERIA_KEYWORDS["tech"]["negative"] if kw in full_text)
-            if category in ("ai", "tech", "engineering", "mtech"):
+            if category in ("ai", "tech", "engineering"):
                 base_score += 2.0
-            base_score += min(pos_matches * 0.8, 3.0)
+            elif category == "mtech":
+                base_score += 1.2
+            base_score += min(pos_matches * 0.7, 2.5)
             base_score -= min(neg_matches * 2.0, 3.0)
 
+            # 2. Dense semantic affinity check
+            dense_frontier = SemanticVectorEngine.get_domain_affinity(full_text, "frontier_ai")
+            dense_eng = SemanticVectorEngine.get_domain_affinity(full_text, "frontend_engineering")
+            dense_nlp = SemanticVectorEngine.get_domain_affinity(full_text, "academic_nlp")
+
+            base_score += min((dense_frontier * 5.0) + (dense_eng * 4.5), 3.0)
+            # If purely narrow academic NLP without broad engineering/frontier impact, calibrate down
+            if dense_nlp > 0.15 and dense_frontier < 0.10 and dense_eng < 0.10:
+                base_score -= 1.8
+
         elif perspective == "macro":
+            # 1. Sparse keyword check
             pos_matches = sum(1 for kw in CRITERIA_KEYWORDS["macro"]["positive"] if kw in full_text)
             neg_matches = sum(1 for kw in CRITERIA_KEYWORDS["macro"]["negative"] if kw in full_text)
             if category in ("india", "world", "market"):
                 base_score += 1.5
-            base_score += min(pos_matches * 0.9, 3.5)
+            base_score += min(pos_matches * 0.8, 2.5)
             base_score -= min(neg_matches * 1.5, 3.0)
 
+            # 2. Dense semantic affinity check
+            dense_macro = SemanticVectorEngine.get_domain_affinity(full_text, "macro_markets")
+            base_score += min(dense_macro * 5.0, 3.0)
+
         elif perspective == "pragmatic":
+            # 1. Sparse keyword check
             pos_matches = sum(1 for kw in CRITERIA_KEYWORDS["pragmatic"]["positive"] if kw in full_text)
             disq_matches = sum(1 for kw in CRITERIA_KEYWORDS["pragmatic"]["disqualifiers"] if kw in full_text)
             if category == "tamil_nadu":
                 base_score += 1.5
-            # Urgent weather/transit in Chennai elevates immediately
-            if any(term in full_text for term in ["cyclone", "heavy rain", "flood", "red alert", "metro disruption"]):
-                base_score += 3.5
-            base_score += min(pos_matches * 0.7, 2.5)
-            # Anti-triviality penalty
+            base_score += min(pos_matches * 0.7, 2.0)
             if disq_matches > 0:
                 base_score -= 4.0
 
-        # Cross-verification bonus (if verified across multiple feeds)
+            # 2. Dense semantic affinity check
+            dense_chennai = SemanticVectorEngine.get_domain_affinity(full_text, "chennai_urgent")
+            dense_trivial = SemanticVectorEngine.get_domain_affinity(full_text, "civic_trivial")
+
+            base_score += min(dense_chennai * 6.0, 3.5)
+            if dense_trivial > 0.12:
+                base_score -= 3.5
+
+        # Cross-verification bonus
         if story.get("is_cross_verified") or story.get("source_count", 1) > 1:
             base_score += 0.5
 
-        # Clamp between 1.0 and 10.0
         return max(1.0, min(10.0, round(base_score, 1)))
 
     @classmethod
     def evaluate_candidate(cls, story: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Evaluates a candidate story across all 3 judges.
-        Returns judge scores, weights, consensus score, and confidence level.
+        Evaluates a candidate story across all 3 judges using dense + sparse hybrid signals.
         """
         score_tech = cls.score_heuristic_perspective(story, "tech")
         score_macro = cls.score_heuristic_perspective(story, "macro")
         score_pragmatic = cls.score_heuristic_perspective(story, "pragmatic")
 
         # Weights: Tech (40%), Macro (30%), Pragmatic/Civic (30%)
-        # Note: If high-severity local alert is present, pragmatic weight automatically elevates
         w_tech, w_macro, w_pragmatic = 0.40, 0.30, 0.30
 
         full_text = (story.get("title", "") + " " + story.get("summary", "")).lower()
@@ -148,7 +170,6 @@ class TopicVotingCommittee:
             (score_tech * w_tech) + (score_macro * w_macro) + (score_pragmatic * w_pragmatic), 2
         )
 
-        # Variance & Agreement Measure
         scores = [score_tech, score_macro, score_pragmatic]
         variance = sum((s - (sum(scores) / 3)) ** 2 for s in scores) / 3
         if variance < 1.0:
@@ -175,8 +196,7 @@ class TopicVotingCommittee:
     def vote_and_rank(cls, candidates: List[Dict[str, Any]], top_k: int = 5) -> Dict[str, Any]:
         """
         Submits candidates to the 3-Model Voting Committee.
-        Computes Borda Count and weighted consensus to select the Hero Card
-        and rank the prioritized intelligence agenda.
+        Computes hybrid rank by combining Committee Consensus with Domain Information Leverage.
         """
         if not candidates:
             return {"hero_story": None, "ranked_candidates": [], "committee_verdict": "No candidates provided"}
@@ -184,15 +204,22 @@ class TopicVotingCommittee:
         evaluations = []
         for story in candidates:
             evaluation = cls.evaluate_candidate(story)
-            # Combine story dict with voting metadata
             evaluated_story = dict(story)
             evaluated_story["voting"] = evaluation
             evaluated_story["consensus_score"] = evaluation["consensus_score"]
+
+            # Hybrid Hero Score: blends Committee Consensus (0-10 scale x 6) with Domain Leverage (0-40 scale)
+            domain_leverage = story.get("hero_score", 0.0)
+            if domain_leverage <= 0:
+                domain_leverage = story.get("relevance_score", 0.0) * 0.4
+
+            hybrid_hero_score = round((evaluation["consensus_score"] * 6.0) + domain_leverage, 2)
+            evaluated_story["hybrid_hero_score"] = hybrid_hero_score
             evaluations.append(evaluated_story)
 
-        # Sort primarily by consensus score descending, secondary by tech score
+        # Sort primarily by hybrid hero score descending, secondary by consensus score
         evaluations.sort(
-            key=lambda x: (x["consensus_score"], x["voting"]["scores"]["tech"]),
+            key=lambda x: (x["hybrid_hero_score"], x["consensus_score"]),
             reverse=True
         )
 

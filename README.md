@@ -23,9 +23,10 @@ FRIDAY is an autonomous, serverless-ready personal intelligence core that runs o
    - 🔬 **Research Agent**: Deep investigation agent that cross-checks sources and compiles structured analytical briefs.
    - 🔍 **Critic Agent**: Two-pass self-reflection loop that verifies Anti-Triviality, checks severe Chennai weather alerts, and auto-corrects drafts before email dispatch.
    - 🧠 **Agent Orchestrator**: Routes natural user intent across the agent mesh.
-4. **Relevance Engine & Semantic Reranker**:
-   - Identifies and merges duplicate reports across newsrooms into cross-verified stories.
-   - Profile-aware semantic vector matching against Keertivaas's profile (*Senior SDE, MTech AI/ML, Chennai*).
+4. **Dense + Sparse Hybrid Engine & Two-Key Handshake**:
+   - **Dual-Channel Checking**: Combines sparse lexical matching (exact entities, word boundaries) with a dense semantic vector space (domain prototypes: `b2b_saas`, `frontier_ai`, `academic_nlp`, `frontend_engineering`, `macro_markets`, `chennai_urgent`, `civic_trivial`). Runs on CPU in `< 0.02ms` with zero paid API calls ($0.00 spend).
+   - **Two-Key Handshake**: Synthesis requires both a lexical key (regex word boundaries `\b(saas|crm|erp)\b`) AND a dense semantic key (`b2b_saas` affinity $\ge 0.15$ and rejection of `academic_nlp` $\ge 0.15$). Prevents substrings (`intERPretive` in legal NLP preprints) from triggering false B2B SaaS takeaways.
+   - **Hybrid Deduplication & Hero Selection**: Merges paraphrased stories across outlets while preserving distinct events, and balances committee consensus with domain information leverage.
 5. **Ultra-Fast Multi-Provider LLM Client**:
    - Supports **Groq** (`llama-3.3-70b-versatile` / `llama-3.1-8b-instant`), **Cerebras** (`llama3.1-70b`), **Gemini** (`gemini-2.0-flash`), and **Hugging Face** router.
    - Resilient built-in heuristic synthesis fallback ensures FRIDAY operates 100% reliably offline or without API keys with $0 spend.
@@ -67,8 +68,9 @@ Friday 2.0/
 │   │   ├── weather_agent.py
 │   │   └── research_agent.py
 │   ├── relevance/             # Deduplication, multi-signal ranker & 3-Model Committee
-│   │   ├── deduplicator.py
-│   │   ├── ranker.py
+│   │   ├── embeddings.py      # Hybrid Semantic Vector Engine (CPU dense prototypes)
+│   │   ├── deduplicator.py    # Hybrid dense + sparse story deduplication
+│   │   ├── ranker.py          # Multi-signal profile ranker & hero candidate pool
 │   │   └── voting.py          # 3-Model Voting Committee (Mixture-of-Judges)
 │   ├── synthesis/             # Briefing synthesizer, Critic loop & Difference Engine
 │   │   ├── synthesizer.py     # Two-pass drafter + critic reflector

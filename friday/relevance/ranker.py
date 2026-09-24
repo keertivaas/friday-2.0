@@ -296,8 +296,17 @@ class RelevanceRanker:
         # Sort descending by score
         scored.sort(key=lambda x: x["relevance_score"], reverse=True)
 
-        # 1. Select ⭐ "One Thing You Should Know" using 3-Model Voting Committee (Mixture-of-Judges)
-        hero_pool = [s for s in scored if cls.compute_hero_score(s) > 0]
+        # 1. Select ⭐ "One Thing You Should Know" using Hybrid 3-Model Voting Committee
+        hero_pool = []
+        for s in scored:
+            h_score = cls.compute_hero_score(s)
+            if h_score > 0:
+                s_hero = dict(s)
+                s_hero["hero_score"] = h_score
+                hero_pool.append(s_hero)
+
+        hero_pool.sort(key=lambda x: x["hero_score"], reverse=True)
+
         voting_verdict = ""
         if hero_pool:
             vote_result = TopicVotingCommittee.vote_and_rank(hero_pool[:8])

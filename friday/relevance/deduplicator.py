@@ -1,13 +1,9 @@
-"""
-FRIDAY 2.0 - Story Deduplication Engine
-Identifies when multiple outlets cover the same underlying event and merges them.
-"""
-
 import re
 from typing import List, Dict, Any, Set
+from friday.relevance.embeddings import SemanticVectorEngine
 
 class StoryDeduplicator:
-    """Groups duplicate or overlapping news articles from multiple sources."""
+    """Groups duplicate or overlapping news articles from multiple sources using hybrid dense + sparse matching."""
 
     STOPWORDS = {
         "a", "an", "the", "in", "on", "at", "to", "for", "of", "and", "or", "is", "are",
@@ -22,19 +18,21 @@ class StoryDeduplicator:
 
     @classmethod
     def similarity(cls, title1: str, title2: str) -> float:
-        """Calculates Jaccard token overlap between two article titles."""
+        """Calculates hybrid similarity (dense semantic cosine + sparse token overlap)."""
         tokens1 = cls._tokenize(title1)
         tokens2 = cls._tokenize(title2)
-        if not tokens1 or not tokens2:
-            return 0.0
-        intersection = tokens1.intersection(tokens2)
-        union = tokens1.union(tokens2)
-        return len(intersection) / len(union)
+        sparse_score = (len(tokens1.intersection(tokens2)) / len(tokens1.union(tokens2))) if (tokens1 and tokens2) else 0.0
+
+        v1 = SemanticVectorEngine.get_dense_vector(title1)
+        v2 = SemanticVectorEngine.get_dense_vector(title2)
+        dense_score = SemanticVectorEngine.cosine_similarity(v1, v2)
+
+        return round((0.55 * dense_score) + (0.45 * sparse_score), 3)
 
     @classmethod
-    def deduplicate(cls, articles: List[Dict[str, Any]], threshold: float = 0.38) -> List[Dict[str, Any]]:
+    def deduplicate(cls, articles: List[Dict[str, Any]], threshold: float = 0.35) -> List[Dict[str, Any]]:
         """
-        Deduplicates article stream.
+        Deduplicates article stream using hybrid dense + sparse matching.
         Articles covering the same event are merged into a unified story entity
         with aggregated sources and cross-verification status.
         """
@@ -46,13 +44,13 @@ class StoryDeduplicator:
         for article in articles:
             matched = False
             for cluster in clusters:
-                # Check similarity against cluster centroid (first item)
                 rep = cluster[0]
                 # If categories differ (except related ones), don't merge
                 if article.get("category") != rep.get("category"):
                     continue
 
-                sim = cls.similarity(article["title"], rep["title"])
+                # Check hybrid similarity
+                sim = cls.similarity(article.get("title", ""), rep.get("title", ""))
                 if sim >= threshold:
                     cluster.append(article)
                     matched = True
