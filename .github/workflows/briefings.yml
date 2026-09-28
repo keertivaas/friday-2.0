@@ -1,12 +1,19 @@
 name: FRIDAY 2.0 Autonomous Briefing Dispatcher
 
+# Triggered via external precision webhook (e.g. cron-job.org / Cloud Scheduler)
+# to guarantee exact-minute delivery without GitHub runner queue delays.
 on:
-  schedule:
-    # 10:02 AM IST (04:32 UTC) - off-peak minute avoids GitHub :30 queue congestion
-    - cron: '32 4 * * *'
-    # 19:02 IST (13:32 UTC) - off-peak minute avoids GitHub :30 queue congestion
-    - cron: '32 13 * * *'
-  workflow_dispatch: # Allows manual trigger from GitHub web UI
+  workflow_dispatch: # Allows external webhook and manual trigger from GitHub UI
+    inputs:
+      brief_type:
+        description: 'Briefing type to dispatch'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - morning
+          - evening
 
 jobs:
   run-briefing:
@@ -47,18 +54,52 @@ jobs:
           SMTP_HOST: smtp.gmail.com
           SMTP_PORT: 587
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GITHUB_SCHEDULE: ${{ github.event.schedule }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          INPUT_BRIEF_TYPE: ${{ inputs.brief_type }}
         run: |
           python -c "
+          import os, sys
           from friday.config import get_ist_now
           from friday.agents.orchestrator import AgentOrchestrator
+
           now = get_ist_now()
-          hour = now.hour
-          print(f'Current IST Hour: {hour}')
-          if hour < 14:
-              print('Triggering 10:00 IST Morning Briefing...')
+          event_name = os.getenv('GITHUB_EVENT_NAME', '')
+          schedule = os.getenv('GITHUB_SCHEDULE', '').strip()
+          input_type = os.getenv('INPUT_BRIEF_TYPE', 'auto').strip()
+
+          print(f'Trigger event: {event_name}, Schedule: \"{schedule}\", Input type: \"{input_type}\"')
+          print(f'Current IST Time: {now.strftime(\"%Y-%m-%d %H:%M:%S IST\")}')
+
+          # Determine target brief
+          target = None
+          if input_type in ('morning', 'evening'):
+              target = input_type
+          elif schedule == '32 4 * * *':
+              target = 'morning'
+          elif schedule == '32 13 * * *':
+              target = 'evening'
+          else:
+              # Fallback only when schedule is unknown
+              target = 'morning' if now.hour < 14 else 'evening'
+
+          # Staleness Guard: Prevent delayed morning runs from firing mid-afternoon
+          if target == 'morning' and event_name == 'schedule' and now.hour >= 13:
+              print(f'[WARN] Morning brief was scheduled for 10:02 AM IST but GitHub Actions delayed execution to {now.strftime(\"%H:%M IST\")}.')
+              print('[SKIP] Aborting morning brief to prevent stale delivery. Consider using an external precision webhook.')
+              sys.exit(0)
+
+          # Staleness Guard: Prevent delayed evening runs from firing in the middle of the night
+          if target == 'evening' and event_name == 'schedule' and (now.hour >= 23 or now.hour < 5):
+              print(f'[WARN] Evening brief was scheduled for 19:02 IST but GitHub Actions delayed execution to {now.strftime(\"%H:%M IST\")}.')
+              print('[SKIP] Aborting evening brief to prevent late-night delivery.')
+              sys.exit(0)
+
+          if target == 'morning':
+              print('Executing 10:00 IST Morning Briefing...')
               AgentOrchestrator.run_morning_brief()
           else:
-              print('Triggering 19:00 IST Evening Diff Briefing...')
+              print('Executing 19:00 IST Evening Diff Briefing...')
               AgentOrchestrator.run_evening_brief()
           "
 
