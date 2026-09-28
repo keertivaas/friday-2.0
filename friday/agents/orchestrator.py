@@ -207,7 +207,7 @@ class AgentOrchestrator:
         4. Synthesis: Fact extraction, 'Why it matters'
         5. Storage & Dispatch: SQLite + Email outbox
         """
-        job_id = SystemStateManager.record_job("morning_brief", "running", "Initiating 09:00 IST Morning Brief")
+        job_id = SystemStateManager.record_job("morning_brief", "running", "Initiating Morning Executive Brief")
         try:
             weather = WeatherAgent.get_current_conditions()
             market = MarketAgent.get_overview()
@@ -257,7 +257,7 @@ class AgentOrchestrator:
         4. Synthesis: Highlights what materially changed
         5. Storage & Dispatch: SQLite + Email outbox
         """
-        job_id = SystemStateManager.record_job("evening_brief", "running", "Initiating 19:00 IST Evening Brief")
+        job_id = SystemStateManager.record_job("evening_brief", "running", "Initiating Evening Executive Brief")
         try:
             weather = WeatherAgent.get_current_conditions()
             market = MarketAgent.get_overview()

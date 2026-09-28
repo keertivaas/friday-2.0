@@ -267,7 +267,7 @@ class BriefingSynthesizer:
         if diff_data:
             diff_section_html = f"""
             <div style="background: rgba(255, 183, 3, 0.06); border: 1px solid rgba(255, 183, 3, 0.3); border-radius: 10px; padding: 16px 18px; margin-bottom: 24px;">
-                <div style="font-size: 11px; color: #ffb703; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">⚡ Intraday Difference Engine (Since 10:00 IST)</div>
+                <div style="font-size: 11px; color: #ffb703; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">⚡ Intraday Difference Engine (Material Changes)</div>
                 <div style="font-size: 13px; color: #e2e8f0; line-height: 1.6;">{diff_data.get('summary', 'Material changes tracked.')}</div>
             </div>
             """
@@ -425,12 +425,12 @@ class BriefingSynthesizer:
 
         lead_headline = one_thing.get("title", "Overnight developments nominal") if one_thing else "Overnight developments nominal"
         market_sum = market.get("summary", "Markets steady.")
-        summary = f"10:00 IST Brief: {lead_headline}. {market_sum} {weather.get('advisory', '')}"
+        summary = f"Morning Executive Brief: {lead_headline}. {market_sum} {weather.get('advisory', '')}"
 
         briefing_data = {
             "id": briefing_id,
             "type": "morning",
-            "title": f"Morning Executive Brief (10:00 IST) — {get_ist_now().strftime('%d %b %Y')}",
+            "title": f"Morning Executive Brief — {get_ist_now().strftime('%d %b %Y')}",
             "summary": summary,
             "weather": weather,
             "market": market,

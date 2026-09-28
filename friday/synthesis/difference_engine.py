@@ -70,7 +70,7 @@ class DifferenceEngine:
         # 3. Formulate human difference synthesis
         diff_highlights = []
         if new_stories:
-            diff_highlights.append(f"{len(new_stories)} major new developments emerged this afternoon.")
+            diff_highlights.append(f"{len(new_stories)} major new developments emerged since the previous briefing.")
         if market_delta_summary:
             diff_highlights.append(f"Market close: {market_delta_summary}.")
         if current_weather.get("advisory"):

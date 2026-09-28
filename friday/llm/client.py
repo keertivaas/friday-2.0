@@ -239,7 +239,7 @@ class LLMClient:
             )
         elif "evening brief" in prompt_lower or "evening" in prompt_lower:
             return (
-                "Good evening Keertivaas. Difference detection complete since 10:00 IST. "
+                "Good evening Keertivaas. Difference detection complete since your previous briefing. "
                 "NSE/BSE market closing metrics and intraday AI/Tech shifts have been tracked. "
                 "Here is what materially changed today."
             )
