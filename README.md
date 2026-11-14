@@ -35,8 +35,17 @@ FRIDAY is an autonomous, serverless-ready personal intelligence core that runs o
    - **💬 Interactive Telegram Bot**: Two-way conversational interface supporting `/brief`, `/hero`, `/market`, `/weather`, and freeform natural queries.
    - **📧 Email**: Responsive, email-safe 4-column HTML briefs sent via SMTP.
    - **🌐 Cyber-HUD Web Dashboard**: Sci-fi Iron Man HUD interface with glowing telemetry ribbons, live weather card, visual orb visualizer, and briefing modal viewer.
-7. **QLoRA Fine-Tuning Exporter**:
-   - Tool (`scripts/export_training_data.py`) to convert historical briefing archives into Alpaca / ShareGPT JSONL pairs for fine-tuning open-source LLMs on Google Colab or Ollama.
+7. **📈 Market Causal Attribution Engine ("Why It Moved")**:
+   - Replaces raw price changes with causal explanations linking indices and commodities to macro drivers (e.g. *NIFTY 50 slipped to 25,144 pressured by IT sector de-rating following cautious global tech budget guidance; Gold surged on safe-haven capital flows*).
+   - Detects and highlights high-materiality **Watchlist Corporate Triggers** (contract wins, quarterly earnings, dividends) without ticker spam.
+8. **🧠 Information Entropy Pruning & Dynamic Sparsity (Zero-Filler Mandate)**:
+   - Calibrated category significance thresholds prune quiet categories if candidates score below threshold ($S < \tau$), guaranteeing zero manufactured filler.
+   - **Dynamic Attention Allocation** dynamically expands slots for breaking domain clusters (e.g. AI frontier release days receive up to 4 items) while keeping overall reading time bounded to 4–5 minutes.
+9. **📚 Automated arXiv Ingestion & MTech 2-Bullet Guided Distillation**:
+   - Ingests `cs.AI` and `cs.CL` preprints, cleans noise, tracks `arxiv_id`, and distills research into a strict 2-bullet schema: (1) *What Happened (Core algorithmic innovation)* + (2) *Why It Matters for MTech & AI engineering*.
+10. **📊 Multi-Task QLoRA Alignment & Unsloth Training Pipeline**:
+    - Tool (`scripts/export_training_data.py`) exports multi-task instruction pairs (Executive Synthesis, Causal Market Attribution, MTech 2-Bullet Distillation, Critic Self-Reflection) into **Alpaca**, **ShareGPT**, and **Unsloth (ChatML)** with `--min-score` quality filtering.
+    - Includes ready-to-run Google Colab fine-tuning script (`scripts/train_qlora.py`) for 4-bit Unsloth training on a free T4 GPU.
 
 ---
 
@@ -89,10 +98,13 @@ Friday 2.0/
 │       ├── templates/index.html
 │       └── static/css/style.css, js/app.js
 ├── scripts/
-│   └── export_training_data.py # QLoRA instruction dataset exporter
+│   ├── export_training_data.py # Multi-task QLoRA instruction dataset exporter
+│   └── train_qlora.py         # 4-bit Unsloth fine-tuning pipeline for Colab
 ├── tests/
 │   ├── test_friday.py         # Core test suite
-│   └── test_phase3.py         # Phase 3 & 3-Model Committee test suite
+│   ├── test_phase3.py         # Phase 3 & 3-Model Committee test suite
+│   ├── test_hybrid.py         # Dense + sparse hybrid engine test suite
+│   └── test_llm_improvements.py # LLM & algorithmic improvements test suite
 ├── run_friday.py              # Local server launcher
 ├── Dockerfile                 # Cloud Run CPU container definition
 ├── requirements.txt           # Python dependencies (edge-tts, pydantic, etc.)

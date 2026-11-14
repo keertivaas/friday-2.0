@@ -102,6 +102,15 @@ class NewsFeedTool:
                 if not title or not link:
                     continue
 
+                arxiv_id = ""
+                if category == "mtech" or "arxiv" in url.lower() or "arxiv" in link.lower():
+                    # Extract arXiv identifier (e.g. 2409.12345 or 2609.25284)
+                    match_id = re.search(r"(\d{4}\.\d{4,5})", f"{title} {link} {raw_summary}")
+                    if match_id:
+                        arxiv_id = match_id.group(1)
+                    # Clean title of arXiv trailer like "(arXiv:2609.25284v1 [cs.AI])"
+                    title = re.sub(r"\s*\(arXiv:[^)]+\)\s*$", "", title).strip()
+
                 # Generate content hash for duplicate detection
                 hash_input = f"{title.lower()}:{link}"
                 content_hash = hashlib.md5(hash_input.encode("utf-8")).hexdigest()
@@ -110,7 +119,7 @@ class NewsFeedTool:
                 if not pub_date:
                     pub_date = get_ist_now().isoformat()
 
-                items.append({
+                item_dict = {
                     "id": content_hash,
                     "title": title,
                     "url": link,
@@ -119,7 +128,10 @@ class NewsFeedTool:
                     "category": category,
                     "published_at": pub_date,
                     "content_hash": content_hash
-                })
+                }
+                if arxiv_id:
+                    item_dict["arxiv_id"] = arxiv_id
+                items.append(item_dict)
         except Exception as e:
             logger.warning(f"Failed to fetch/parse feed {url}: {e}")
 

@@ -3,7 +3,7 @@ FRIDAY 2.0 - Market Agent
 Specialized agent for Indian and US equities, indices, and macro market telemetry.
 """
 
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from friday.tools.market import MarketTool
 from friday.tools.web_search import WebSearchTool
 
@@ -11,9 +11,9 @@ class MarketAgent:
     """Handles financial market queries, quotes, and macro movements."""
 
     @staticmethod
-    def get_overview() -> Dict[str, Any]:
-        """Returns structured quotes for India and US watchlists."""
-        return MarketTool.get_market_overview()
+    def get_overview(news_headlines: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Returns structured quotes and causal attribution for India, US, and commodities."""
+        return MarketTool.get_market_overview(news_headlines=news_headlines)
 
     @classmethod
     def answer_query(cls, query: str) -> str:

@@ -54,6 +54,24 @@ class CriticEvaluationSchema(BaseModel):
     tone_passed: bool = Field(default=True, description="Concise, executive, non-generic tone")
     suggested_edits: List[str] = Field(default_factory=list, description="Specific feedback points for refinement")
 
+class MarketCausalAttributionSchema(BaseModel):
+    """Schema for Market Causal Attribution ('Why It Moved')."""
+    symbol: str = Field(..., description="Asset or index ticker (e.g., ^NSEI, GC=F)")
+    name: str = Field(..., description="Name of the asset or index")
+    pct_change: float = Field(..., description="Percentage change (+/-)")
+    primary_catalyst: str = Field(..., description="Root cause: rate guidance, institutional flows, crude surge, safe-haven flow")
+    causal_explanation: str = Field(..., description="Concise sentence explaining why the asset moved")
+    corporate_trigger: Optional[str] = Field(default=None, description="Earnings beats/misses, dividend, guidance change if applicable")
+
+class MTechResearchItemSchema(BaseModel):
+    """Schema for MTech & Frontier AI Research Radar item with 2-bullet guided distillation."""
+    title: str = Field(..., description="Paper or model title")
+    arxiv_id: str = Field(default="", description="arXiv ID or model identifier")
+    what_happened: str = Field(..., description="Bullet 1: Core algorithmic contribution or architecture innovation")
+    why_it_matters_for_mtech: str = Field(..., description="Bullet 2: Pedagogical & applied relevance to MTech AI & engineering career")
+    url: str = Field(default="", description="Link to paper or repository")
+    relevance_score: float = Field(default=8.0, description="Semantic affinity to AI research vector")
+
 class ExecutiveBriefingSchema(BaseModel):
     """Complete structured executive briefing schema."""
     briefing_id: str = Field(..., description="e.g. morning_2026-09-24")

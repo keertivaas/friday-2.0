@@ -141,6 +141,65 @@ class BriefingSynthesizer:
         return f"Material industry signal regarding {topic_phrase}: warrants executive awareness for strategic planning."
 
     @classmethod
+    def generate_mtech_distillation(cls, story: Dict[str, Any]) -> Dict[str, str]:
+        """
+        Synthesizes a strict 2-bullet guided distillation for MTech & Frontier AI research:
+        1. What Happened: Core algorithmic contribution or architecture innovation.
+        2. Why It Matters: Actionable relevance to MTech AI/ML coursework and AI engineering.
+        """
+        title = story.get("title", "").strip()
+        summary = story.get("summary", "").strip()
+        text = f"{title} {summary}".lower()
+
+        # Try fast LLM distillation if API is present
+        try:
+            from friday.llm.client import LLMClient
+            from friday.config import GROQ_API_KEY, GEMINI_API_KEY, CEREBRAS_API_KEY
+            if GROQ_API_KEY or GEMINI_API_KEY or CEREBRAS_API_KEY:
+                prompt = (
+                    f"You are FRIDAY's AI Research Advisor for Keertivaas (Senior SDE + MTech AI student).\n"
+                    f"Distill this research paper into a strict 2-bullet format:\n"
+                    f"• What Happened: 1 concise sentence explaining the algorithmic/architectural contribution.\n"
+                    f"• Why It Matters for MTech: 1 concise sentence explaining relevance to his MTech AI/ML coursework and engineering career.\n\n"
+                    f"Paper Title: {title}\nAbstract: {summary}\n\n"
+                    f"Output strictly in this format:\n"
+                    f"What Happened: <sentence>\n"
+                    f"Why It Matters: <sentence>"
+                )
+                res = LLMClient.call_groq(prompt, model="llama-3.1-8b-instant") or LLMClient.call_gemini(prompt)
+                if res and "what happened:" in res.lower() and "why it matters:" in res.lower():
+                    lines = res.strip().split("\n")
+                    wh = ""
+                    wm = ""
+                    for line in lines:
+                        if line.lower().startswith("what happened:"):
+                            wh = line.split(":", 1)[1].strip()
+                        elif line.lower().startswith("why it matters:") or line.lower().startswith("why it matters for mtech:"):
+                            wm = line.split(":", 1)[1].strip()
+                    if wh and wm:
+                        return {"what_happened": wh, "why_it_matters": wm}
+        except Exception:
+            pass
+
+        # Deterministic guided fallback
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", summary) if len(s.strip()) > 15]
+        what_happened = sentences[0] if sentences else f"Introduces novel methodology and empirical findings in '{title}'."
+
+        if any(k in text for k in ["reasoning", "cot", "chain-of-thought", "test-time", "search"]):
+            why_it_matters = "Key academic research signal: directly informs your MTech study of test-time compute scaling and multi-step reasoning architectures."
+        elif any(k in text for k in ["rag", "retrieval", "vector", "embedding"]):
+            why_it_matters = "Key academic research signal: provides architectural mechanisms to optimize context retrieval latency and factual grounding in production RAG systems."
+        elif any(k in text for k in ["benchmark", "evaluation", "interpretive", "canons", "dataset"]):
+            why_it_matters = "Key academic research signal: establishes structured empirical evaluation benchmarks relevant to your NLP and conversational AI coursework."
+        else:
+            why_it_matters = "Key academic research signal: presents novel architectural mechanisms or empirical findings relevant to your MTech coursework."
+
+        return {
+            "what_happened": what_happened,
+            "why_it_matters": why_it_matters
+        }
+
+    @classmethod
     def format_html_briefing(cls, briefing_data: Dict[str, Any]) -> str:
         """Renders an executive, responsive HTML briefing for email and web dashboard."""
         b_type = briefing_data.get("type", "morning").capitalize()
@@ -242,16 +301,30 @@ class BriefingSynthesizer:
 
             items_html = ""
             for item in items:
-                why = item.get("why_it_matters") or cls.generate_why_it_matters(item)
-                src = item.get("primary_source", "Source")
-                items_html += f"""
-                <li style="margin-bottom: 14px; color: #cbd5e1; line-height: 1.55; font-size: 13px;">
-                    <strong><a href="{item.get('url', '#')}" target="_blank" style="color: #f1f5f9; text-decoration: none; font-size: 14px;">{item.get('title')}</a></strong>
-                    <span style="font-size: 11px; color: #94a3b8; margin-left: 6px;">({src})</span>
-                    <div style="color: #94a3b8; font-size: 12px; margin-top: 4px; line-height: 1.5;">{item.get('summary')}</div>
-                    <div style="color: {accent_color}; font-size: 12px; margin-top: 4px; line-height: 1.4;">→ <em>{why}</em></div>
-                </li>
-                """
+                src = item.get("primary_source", item.get("source", "Source"))
+                if cat_key == "mtech":
+                    dist = cls.generate_mtech_distillation(item)
+                    arxiv_badge = f"<span style='font-size: 10px; background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 6px; border-radius: 4px; margin-left: 6px;'>arXiv: {item.get('arxiv_id', 'cs.AI/CL')}</span>" if item.get("arxiv_id") else ""
+                    items_html += f"""
+                    <li style="margin-bottom: 16px; color: #cbd5e1; line-height: 1.55; font-size: 13px;">
+                        <strong><a href="{item.get('url', '#')}" target="_blank" style="color: #f1f5f9; text-decoration: none; font-size: 14px;">{item.get('title')}</a></strong>
+                        {arxiv_badge}
+                        <div style="background: rgba(245, 158, 11, 0.05); border-left: 3px solid #f59e0b; padding: 10px 12px; margin-top: 6px; border-radius: 0 6px 6px 0;">
+                            <div style="color: #e2e8f0; font-size: 12px; line-height: 1.5; margin-bottom: 5px;"><strong>• What Happened:</strong> {dist['what_happened']}</div>
+                            <div style="color: #f59e0b; font-size: 12px; line-height: 1.4;"><strong>• Why This Matters for MTech:</strong> {dist['why_it_matters']}</div>
+                        </div>
+                    </li>
+                    """
+                else:
+                    why = item.get("why_it_matters") or cls.generate_why_it_matters(item)
+                    items_html += f"""
+                    <li style="margin-bottom: 14px; color: #cbd5e1; line-height: 1.55; font-size: 13px;">
+                        <strong><a href="{item.get('url', '#')}" target="_blank" style="color: #f1f5f9; text-decoration: none; font-size: 14px;">{item.get('title')}</a></strong>
+                        <span style="font-size: 11px; color: #94a3b8; margin-left: 6px;">({src})</span>
+                        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px; line-height: 1.5;">{item.get('summary')}</div>
+                        <div style="color: {accent_color}; font-size: 12px; margin-top: 4px; line-height: 1.4;">→ <em>{why}</em></div>
+                    </li>
+                    """
 
             sections_html += f"""
             <div style="margin-bottom: 24px; padding: 16px 18px; background: rgba(255,255,255,0.02); border-left: 4px solid {accent_color}; border-radius: 0 10px 10px 0; border: 1px solid rgba(255,255,255,0.06); border-left-width: 4px;">
@@ -273,6 +346,16 @@ class BriefingSynthesizer:
             """
 
         market_narrative = market.get('narrative', market.get('summary', 'Market data nominal.'))
+        corp_triggers = market.get("corporate_triggers", [])
+        corp_triggers_html = ""
+        if corp_triggers:
+            trig_lis = "".join([f"<li style='margin-bottom: 4px; color: #cbd5e1;'><strong>{ct.get('ticker')}:</strong> {ct.get('headline')}</li>" for ct in corp_triggers])
+            corp_triggers_html = f"""
+            <div style="margin-top: 14px; padding: 10px 14px; background: rgba(0, 180, 216, 0.08); border-left: 3px solid #00b4d8; border-radius: 0 6px 6px 0;">
+                <div style="color: #00b4d8; font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 4px;">🎯 Watchlist Corporate Triggers</div>
+                <ul style="margin: 0; padding-left: 16px; font-size: 12px;">{trig_lis}</ul>
+            </div>
+            """
 
         html = f"""
         <!DOCTYPE html>
@@ -312,6 +395,7 @@ class BriefingSynthesizer:
                     <div style="font-size: 12px; color: #00b4d8; text-transform: uppercase; font-weight: 800; letter-spacing: 1px; margin-bottom: 8px;">📈 Markets & Commodities (Why They Moved)</div>
                     <div style="font-size: 13px; color: #e2e8f0; line-height: 1.6; margin-bottom: 12px;">{market_narrative}</div>
                     {market_table_html}
+                    {corp_triggers_html}
                 </div>
 
                 <!-- Chennai Commute & Weather -->
@@ -382,8 +466,8 @@ class BriefingSynthesizer:
         # Check 3: Takeaway Substance Verification
         for cat, items in sections.items():
             for item in items:
-                why = item.get("why_it_matters", "")
-                if "stay tuned" in why.lower() or "click here" in why.lower() or len(why) < 15:
+                why = item.get("why_it_matters") or ""
+                if not why or "stay tuned" in why.lower() or "click here" in why.lower() or len(why) < 15:
                     item["why_it_matters"] = cls.generate_why_it_matters(item)
                     suggested_edits.append(f"Re-synthesized concise takeaway for '{item.get('title')[:30]}...'")
 
@@ -422,6 +506,21 @@ class BriefingSynthesizer:
             for item in items:
                 if not item.get("why_it_matters"):
                     item["why_it_matters"] = cls.generate_why_it_matters(item)
+
+        # Enrich market narrative with ingested story headlines if needed
+        if ranked_stories and not market.get("corporate_triggers"):
+            from friday.tools.market import CausalAttributionEngine
+            headlines = [s.get("title", "") for s in ranked_stories]
+            causal_res = CausalAttributionEngine.attribute(
+                commodities=market.get("commodities", []),
+                india_quotes=market.get("india", []),
+                us_quotes=market.get("us", []),
+                news_headlines=headlines
+            )
+            market["narrative"] = causal_res.get("narrative", market.get("narrative", ""))
+            market["summary"] = market["narrative"]
+            market["corporate_triggers"] = causal_res.get("corporate_triggers", [])
+            market["causal_breakdown"] = causal_res.get("causal_breakdown", [])
 
         lead_headline = one_thing.get("title", "Overnight developments nominal") if one_thing else "Overnight developments nominal"
         market_sum = market.get("summary", "Markets steady.")

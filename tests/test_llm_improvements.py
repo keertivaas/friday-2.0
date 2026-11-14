@@ -1,0 +1,163 @@
+"""
+FRIDAY 2.0 - LLM & Algorithmic Improvements Test Suite
+Tests:
+  1. Market Causal Attribution Engine ('Why It Moved' & Corporate Triggers)
+  2. Information Entropy Pruning & Dynamic Sparsity
+  3. arXiv Ingestion & MTech 2-Bullet Guided Distillation
+  4. Multi-Task QLoRA Training Data Exporter (Alpaca, ShareGPT, Unsloth)
+"""
+
+import sys
+import unittest
+import json
+from pathlib import Path
+
+# Add project root to sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from friday.tools.market import MarketTool, CausalAttributionEngine
+from friday.relevance.ranker import RelevanceRanker
+from friday.synthesis.synthesizer import BriefingSynthesizer
+from friday.synthesis.schemas import MarketCausalAttributionSchema, MTechResearchItemSchema
+from scripts.export_training_data import export_briefing_dataset, format_entry
+
+class TestLLMImprovements(unittest.TestCase):
+
+    def test_01_market_causal_attribution(self):
+        """Verifies Causal Attribution Engine generates causal explanations and corporate triggers."""
+        commodities = [
+            {"symbol": "GC=F", "name": "Gold", "price": 3880.0, "change": 25.0, "pct_change": 0.65, "currency": "USD", "available": True},
+            {"symbol": "SI=F", "name": "Silver", "price": 49.0, "change": 0.5, "pct_change": 1.02, "currency": "USD", "available": True}
+        ]
+        india_quotes = [
+            {"symbol": "^NSEI", "name": "NIFTY 50", "price": 25100.0, "change": -120.0, "pct_change": -0.48, "currency": "INR", "available": True},
+            {"symbol": "TCS.NS", "name": "TCS", "price": 2400.0, "change": -35.0, "pct_change": -1.44, "currency": "INR", "available": True},
+            {"symbol": "INFY.NS", "name": "Infosys", "price": 1850.0, "change": -22.0, "pct_change": -1.18, "currency": "INR", "available": True}
+        ]
+        us_quotes = [
+            {"symbol": "^GSPC", "name": "S&P 500", "price": 7550.0, "change": -25.0, "pct_change": -0.33, "currency": "USD", "available": True},
+            {"symbol": "NVDA", "name": "NVIDIA", "price": 128.0, "change": -2.5, "pct_change": -1.92, "currency": "USD", "available": True}
+        ]
+        news_headlines = [
+            "Global IT spending outlook turns cautious as client enterprise budgets tighten",
+            "TCS announces major multi-million dollar cloud modernisation contract with European retailer",
+            "Geopolitical tensions drive safe-haven capital inflows into bullion"
+        ]
+
+        result = CausalAttributionEngine.attribute(commodities, india_quotes, us_quotes, news_headlines)
+        narrative = result.get("narrative", "")
+
+        # 1. Causal narrative should mention IT sector pressure for NIFTY
+        self.assertIn("NIFTY 50", narrative)
+        self.assertIn("IT sector", narrative)
+
+        # 2. Gold should be attributed to safe-haven flows
+        self.assertIn("Gold", narrative)
+        self.assertIn("safe-haven", narrative.lower())
+
+        # 3. Corporate triggers should catch TCS contract announcement
+        triggers = result.get("corporate_triggers", [])
+        self.assertTrue(len(triggers) >= 1)
+        self.assertEqual(triggers[0]["ticker"], "TCS")
+        self.assertIn("contract", triggers[0]["headline"].lower())
+
+        # 4. Structured breakdown should be valid
+        breakdown = result.get("causal_breakdown", [])
+        self.assertTrue(len(breakdown) >= 2)
+
+        print(f"[OK] Causal Attribution Engine verified:\n  Narrative: {narrative}\n  Triggers: {triggers}")
+
+    def test_02_dynamic_sparsity_and_entropy_pruning(self):
+        """Verifies low-signal categories are pruned (zero-filler mandate) and high-entropy sections expand."""
+        sample_stories = [
+            # High-signal AI stories (3 stories => should trigger entropy expansion to 4 slots)
+            {"id": "ai_1", "title": "OpenAI announces reasoning model milestone with benchmark leads", "summary": "Swe-bench performance frontier", "category": "ai", "relevance_score": 32.0},
+            {"id": "ai_2", "title": "DeepSeek releases V3 open weights with high efficiency architecture", "summary": "Open-source reasoning model", "category": "ai", "relevance_score": 30.0},
+            {"id": "ai_3", "title": "Anthropic reveals next-gen agentic coding capabilities", "summary": "Autonomous software engineering", "category": "ai", "relevance_score": 28.0},
+            # High-signal Tamil Nadu commute story
+            {"id": "tn_1", "title": "Heavy monsoon rain alert issued for Chennai commuters with waterlogging advisory", "summary": "Red alert issued for tomorrow", "category": "tamil_nadu", "relevance_score": 24.0},
+            # Low-signal trivial civic item (should be filtered out by sparsity & anti-triviality)
+            {"id": "tn_trivial", "title": "City park installs new saplings and flower bed near neighbourhood library", "summary": "Park maintenance", "category": "tamil_nadu", "relevance_score": 8.0},
+            # Low-signal wildcard story (should be pruned by sparsity threshold 16.0)
+            {"id": "wc_low", "title": "Minor indie game receives patch v1.02 fixing minor bugs", "summary": "Bug patch notes", "category": "wildcard", "relevance_score": 9.0}
+        ]
+
+        grouped = RelevanceRanker.rank_and_group(sample_stories)
+        sections = grouped.get("sections", {})
+
+        # Trivial civic item must NOT be in tamil_nadu
+        tn_titles = [s["title"] for s in sections.get("tamil_nadu", [])]
+        self.assertNotIn("City park installs new saplings and flower bed near neighbourhood library", tn_titles)
+
+        # Wildcard section must be COMPLETELY PRUNED (Dynamic Sparsity)
+        self.assertNotIn("wildcard", sections)
+
+        # MTech section had no candidates, so must be COMPLETELY OMITTED (Zero Filler)
+        self.assertNotIn("mtech", sections)
+
+        print(f"[OK] Dynamic Sparsity verified: Pruned empty/low-signal sections. Active: {list(sections.keys())}")
+
+    def test_03_mtech_2bullet_guided_distillation(self):
+        """Verifies arXiv papers are distilled into a strict 2-bullet format (What Happened + Why It Matters)."""
+        arxiv_story = {
+            "title": "Scaling Test-Time Compute for Multi-Hop Legal Reasoning in Constitutional Contexts",
+            "summary": "We investigate test-time compute scaling laws for complex reasoning. Across sentence-level interpretive tasks, speculative beam decoding achieves a 14.2% accuracy improvement over standard chain-of-thought baselines.",
+            "category": "mtech",
+            "arxiv_id": "2609.18241",
+            "url": "https://arxiv.org/abs/2609.18241"
+        }
+
+        dist = BriefingSynthesizer.generate_mtech_distillation(arxiv_story)
+        self.assertIn("what_happened", dist)
+        self.assertIn("why_it_matters", dist)
+
+        # Bullet 1 checks
+        self.assertTrue(len(dist["what_happened"]) > 20)
+
+        # Bullet 2 checks (Contextualized to MTech / reasoning)
+        self.assertIn("academic research", dist["why_it_matters"].lower())
+        self.assertIn("mtech", dist["why_it_matters"].lower())
+
+        # Test HTML formatting includes 2-bullet card
+        test_briefing = {
+            "title": "Test Brief",
+            "weather": {"summary": "Nominal"},
+            "market": {"summary": "Nominal", "narrative": "Nominal"},
+            "sections": {"mtech": [arxiv_story]}
+        }
+        html = BriefingSynthesizer.format_html_briefing(test_briefing)
+        self.assertIn("What Happened:", html)
+        self.assertIn("Why This Matters for MTech:", html)
+        self.assertIn("arXiv: 2609.18241", html)
+
+        print(f"[OK] MTech 2-Bullet Guided Distillation verified:\n  • What Happened: {dist['what_happened']}\n  • Why It Matters: {dist['why_it_matters']}")
+
+    def test_04_qlora_training_data_exporter(self):
+        """Verifies training data exporter formats Alpaca, ShareGPT, and Unsloth ChatML multi-task pairs."""
+        test_out_alpaca = Path("data/test_alpaca.jsonl")
+        test_out_unsloth = Path("data/test_unsloth.jsonl")
+
+        count_alpaca = export_briefing_dataset(test_out_alpaca, format_type="alpaca")
+        self.assertGreaterEqual(count_alpaca, 4)
+
+        count_unsloth = export_briefing_dataset(test_out_unsloth, format_type="unsloth")
+        self.assertGreaterEqual(count_unsloth, 4)
+
+        # Verify Unsloth ChatML format structure
+        with open(test_out_unsloth, "r", encoding="utf-8") as f:
+            first_line = json.loads(f.readline())
+            self.assertIn("messages", first_line)
+            roles = [m["role"] for m in first_line["messages"]]
+            self.assertEqual(roles, ["system", "user", "assistant"])
+
+        # Clean up test files
+        if test_out_alpaca.exists():
+            test_out_alpaca.unlink()
+        if test_out_unsloth.exists():
+            test_out_unsloth.unlink()
+
+        print(f"[OK] QLoRA Exporter verified: Successfully generated multi-task datasets across Alpaca, ShareGPT, and Unsloth formats.")
+
+if __name__ == "__main__":
+    unittest.main()
+

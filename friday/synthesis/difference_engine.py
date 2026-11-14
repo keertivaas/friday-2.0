@@ -109,6 +109,21 @@ class DifferenceEngine:
             if s not in stories_to_include:
                 stories_to_include.append(s)
 
+        # Enrich market narrative with ingested story headlines if needed
+        if stories_to_include and not current_market.get("corporate_triggers"):
+            from friday.tools.market import CausalAttributionEngine
+            headlines = [s.get("title", "") for s in stories_to_include]
+            causal_res = CausalAttributionEngine.attribute(
+                commodities=current_market.get("commodities", []),
+                india_quotes=current_market.get("india", []),
+                us_quotes=current_market.get("us", []),
+                news_headlines=headlines
+            )
+            current_market["narrative"] = causal_res.get("narrative", current_market.get("narrative", ""))
+            current_market["summary"] = current_market["narrative"]
+            current_market["corporate_triggers"] = causal_res.get("corporate_triggers", [])
+            current_market["causal_breakdown"] = causal_res.get("causal_breakdown", [])
+
         # Group stories into dynamic sections and select "One Thing To Know"
         from friday.relevance.ranker import RelevanceRanker
         grouped = RelevanceRanker.rank_and_group(stories_to_include)

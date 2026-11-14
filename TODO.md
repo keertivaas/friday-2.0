@@ -6,30 +6,38 @@
 
 ## 📌 Active / Upcoming Priorities
 
-### 1. 📈 Market Causal Attribution ("Why It Moved")
-- [ ] **Causal Attribution Engine**: Replace static price/percentage changes with causal explanations (e.g., *"NIFTY slipped 1.2% pressured by IT sector following US rate guidance; Gold climbed 1.5% on safe-haven demand"*).
-- [ ] **Personal Portfolio & Watchlist Deepening**: Allow defining exact personal holdings and watchlist tickers (equities, mutual funds, ETFs) in `.env` or config rather than generic large-caps.
-- [ ] **Corporate Action & Earnings Alerts**: Highlight material triggers (earnings beats/misses, dividend announcements, management guidance) for watchlist stocks without ticker spam.
+### 1. 🎙️ High-Fidelity Audio Podcast in Email
+- [ ] **Direct Email MP3 Attachment / Inline Audio Link**: Attach the Edge-TTS generated 3–4 minute neural audio summary (`.mp3`) directly to the morning email so you can listen on the go without visiting any dashboard or opening chat apps.
 
-### 2. 📚 MTech & Frontier AI Research Radar
-- [ ] **Automated arXiv / Open-Weights Ingestion**: Add automated scrapers for top papers in `cs.AI`, `cs.CL`, and Hugging Face trending models (agentic reasoning architectures, test-time compute, fine-tuning).
-- [ ] **MTech Relevance Filter**: Condense breakthroughs into a strict 2-bullet takeaway: *"What happened"* + *"Why this matters for your MTech studies & AI engineering"*.
-- [ ] **Dynamic Sparsity**: If no high-impact papers dropped that day, automatically omit the section rather than manufacturing filler content.
+### 2. 📧 Email Formatting & Mobile Readability Tuning
+- [ ] **Mobile-Optimized Email Layout**: Further refine the responsive HTML email template for flawless single-column reading on Gmail Android/iOS.
+- [ ] **Inline Key Takeaway Badges**: Enhance the visual hierarchy of the "One Thing You Should Know" hero card and intraday deltas.
 
 ### 3. 🧑‍💻 Senior SDE & Engineering Career Radar
 - [ ] **Frontend & Web Architecture Radar**: Filter practical shifts across React, Next.js, TypeScript tooling, and modern web performance.
 - [ ] **AI-Assisted Software Engineering Trends**: Track real developer productivity tools, coding agents, and benchmark updates relevant to your daily engineering workflow.
 
-### 4. 🎙️ High-Fidelity Audio Podcast in Email
-- [ ] **Direct Email MP3 Attachment / Inline Audio Link**: Attach the Edge-TTS generated 3–4 minute neural audio summary (`.mp3`) directly to the morning email so you can listen on the go without visiting any dashboard or opening chat apps.
-
-### 5. 📧 Email Formatting & Mobile Readability Tuning
-- [ ] **Mobile-Optimized Email Layout**: Further refine the responsive HTML email template for flawless single-column reading on Gmail Android/iOS.
-- [ ] **Inline Key Takeaway Badges**: Enhance the visual hierarchy of the "One Thing You Should Know" hero card and intraday deltas.
+### 4. 💼 Personal Holdings Deepening (Deferred)
+- [ ] **Personal Portfolio Tracking**: Deferred until personal portfolio fetching mechanism/broker API is configured by Keertivaas.
 
 ---
 
 ## ✅ Recently Completed
+- [x] **Market Causal Attribution Engine ("Why It Moved")**:
+  - Replaced static price percentages with sector-weighted and LLM causal explanations (e.g. *NIFTY dragged by IT sector de-rating following cautious global tech budgets; Gold boosted by safe-haven capital flows*).
+  - Added material **Corporate Triggers & Watchlist Earnings alerts** (contract wins, dividend declarations, quarterly results) without ticker spam.
+  - Implemented `MarketCausalAttributionSchema` in `friday/synthesis/schemas.py` and `CausalAttributionEngine` in `friday/tools/market.py`.
+- [x] **Information Entropy Pruning & Dynamic Sparsity (Zero-Filler Mandate)**:
+  - Algorithmically prunes quiet categories if candidates score below calibrated sparsity thresholds ($S < \tau$), guaranteeing zero manufactured filler.
+  - Implemented **Dynamic Attention Allocation**: dynamically expands slots for breaking domain clusters (e.g., AI frontier release days receive up to 4 items) while bounding overall read time to 4–5 minutes.
+- [x] **arXiv Radar & MTech 2-Bullet Guided Distillation**:
+  - Automated parsing and ingestion of arXiv (`cs.AI`, `cs.CL`) preprints with clean title extraction and `arxiv_id` tracking.
+  - Enforced structured 2-bullet guided distillation schema: (1) *What Happened (Core algorithmic innovation)* + (2) *Why It Matters for MTech & AI engineering*.
+  - Rendered dedicated high-contrast MTech cards in HTML emails with arXiv badges.
+- [x] **Multi-Task QLoRA Alignment & Training Data Exporter**:
+  - Enhanced `scripts/export_training_data.py` to export 4 distinct task pairs: Executive Synthesis, Causal Market Attribution, MTech 2-Bullet Distillation, and Critic Agent Self-Reflection.
+  - Added native support for **Alpaca**, **ShareGPT**, and **Unsloth (ChatML)** dataset formats with `--min-score` quality filtering.
+  - Added `scripts/train_qlora.py` with ready-to-run Unsloth / Hugging Face SFTTrainer pipeline for Google Colab T4 fine-tuning.
 - [x] **Precision Scheduling Migration**: Switched from unreliable GitHub Actions internal cron to external webhook dispatch (`cron-job.org` at 9:00 AM & 6:00 PM IST) with zero runner delay.
 - [x] **Time-Neutral Email Templates**: Removed all hardcoded time mentions (`10:00 IST`, `19:00 IST`, `09:00 IST`) from email titles, summaries, and HTML templates so briefs read naturally at any schedule.
 - [x] **Staleness Guards & Dispatch Selectors**: Added protection in `briefings.yml` preventing delayed runs from executing out-of-date news or morphing into incorrect brief types.

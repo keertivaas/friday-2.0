@@ -11,6 +11,7 @@ from friday.memory.db import get_db_connection
 from friday.memory.profile import UserProfile
 from friday.config import get_ist_now
 from friday.relevance.voting import TopicVotingCommittee
+from friday.relevance.embeddings import SemanticVectorEngine
 
 HIGH_IMPACT_KEYWORDS = {
     # Geopolitics & Macro
@@ -317,12 +318,27 @@ class RelevanceRanker:
             one_thing = vote_result.get("hero_story") or scored[0]
             voting_verdict = vote_result.get("committee_verdict", "")
 
-        # 2. Allocate remaining items to dynamic categories
+        # 2. Dynamic Sparsity & Attention Allocation
+        SPARSITY_THRESHOLDS = {
+            "world": 42.0,
+            "india": 42.0,
+            "tamil_nadu": 48.0,
+            "ai": 45.0,
+            "tech": 42.0,
+            "engineering": 50.0,
+            "mtech": 50.0,
+            "wildcard": 48.0
+        }
+
+        # Dynamic Attention Allocation: Expand limits if domain has explosive breaking news
+        ai_high_count = sum(1 for s in scored if s.get("category") == "ai" and s.get("relevance_score", 0) >= 65.0)
+        world_high_count = sum(1 for s in scored if s.get("category") == "world" and s.get("relevance_score", 0) >= 65.0)
+
         category_limits = {
-            "world": 3,
+            "world": 4 if world_high_count >= 3 else 3,
             "india": 3,
             "tamil_nadu": 2,
-            "ai": 3,
+            "ai": 4 if ai_high_count >= 3 else 3,
             "tech": 2,
             "engineering": 2,
             "mtech": 2,
@@ -335,10 +351,43 @@ class RelevanceRanker:
             if s.get("id") == one_thing.get("id") or s.get("title") == one_thing.get("title"):
                 continue  # Avoid duplicating the hero card in category bullets
             cat = s.get("category", "tech")
-            if cat in sections and len(sections[cat]) < category_limits[cat]:
+            if cat not in sections:
+                continue
+
+            thresh = SPARSITY_THRESHOLDS.get(cat, 15.0)
+            score = s.get("relevance_score", 0.0)
+            text = f"{s.get('title', '')} {s.get('summary', '')}".lower()
+
+            # Dynamic Sparsity Evaluation: reject low-entropy filler
+            if cat == "mtech":
+                is_academic = (
+                    "arxiv" in text or "cs.ai" in text or "cs.cl" in text or
+                    SemanticVectorEngine.get_domain_affinity(text, "academic_nlp") >= 0.12 or
+                    SemanticVectorEngine.get_domain_affinity(text, "frontier_ai") >= 0.12
+                )
+                if score < thresh and not is_academic:
+                    continue
+            elif cat == "engineering":
+                is_eng = (
+                    any(k in text for k in ["react", "next.js", "typescript", "compiler", "runtime", "architecture", "frontend", "concurrency"]) or
+                    SemanticVectorEngine.get_domain_affinity(text, "frontend_engineering") >= 0.12
+                )
+                if score < thresh and not is_eng:
+                    continue
+            elif cat == "tamil_nadu":
+                # Strict anti-triviality: filter routine civic maintenance
+                if any(re.search(disq, text) for disq in HERO_DISQUALIFIERS):
+                    continue
+                if score < thresh:
+                    continue
+            else:
+                if score < thresh:
+                    continue
+
+            if len(sections[cat]) < category_limits[cat]:
                 sections[cat].append(s)
 
-        # Remove empty sections so we don't manufacture content
+        # Remove sections that failed sparsity threshold (Zero Filler Mandate)
         active_sections = {k: v for k, v in sections.items() if len(v) > 0}
 
         return {
