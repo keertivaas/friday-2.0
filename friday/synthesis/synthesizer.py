@@ -378,7 +378,8 @@ class BriefingSynthesizer:
                                 <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{date_str}</div>
                             </td>
                             <td align="right" style="vertical-align: top;">
-                                <span style="font-size: 11px; background: rgba(100,255,218,0.12); color: #64ffda; border: 1px solid #64ffda66; padding: 4px 10px; border-radius: 12px; font-weight: 600; white-space: nowrap;">⏱️ ~5 min comprehensive read</span>
+                                <span style="font-size: 11px; background: rgba(100,255,218,0.12); color: #64ffda; border: 1px solid #64ffda66; padding: 4px 10px; border-radius: 12px; font-weight: 600; white-space: nowrap;">⏱️ ~5 min read</span>
+                                <span style="font-size: 11px; background: rgba(167,139,250,0.14); color: #a78bfa; border: 1px solid #a78bfa66; padding: 4px 10px; border-radius: 12px; font-weight: 600; white-space: nowrap; margin-left: 6px;">🎙️ MP3 Attached</span>
                             </td>
                         </tr>
                     </table>

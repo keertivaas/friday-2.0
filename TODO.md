@@ -6,23 +6,24 @@
 
 ## 📌 Active / Upcoming Priorities
 
-### 1. 🎙️ High-Fidelity Audio Podcast in Email
-- [ ] **Direct Email MP3 Attachment / Inline Audio Link**: Attach the Edge-TTS generated 3–4 minute neural audio summary (`.mp3`) directly to the morning email so you can listen on the go without visiting any dashboard or opening chat apps.
-
-### 2. 📧 Email Formatting & Mobile Readability Tuning
+### 1. 📧 Email Formatting & Mobile Readability Tuning
 - [ ] **Mobile-Optimized Email Layout**: Further refine the responsive HTML email template for flawless single-column reading on Gmail Android/iOS.
 - [ ] **Inline Key Takeaway Badges**: Enhance the visual hierarchy of the "One Thing You Should Know" hero card and intraday deltas.
 
-### 3. 🧑‍💻 Senior SDE & Engineering Career Radar
+### 2. 🧑‍💻 Senior SDE & Engineering Career Radar
 - [ ] **Frontend & Web Architecture Radar**: Filter practical shifts across React, Next.js, TypeScript tooling, and modern web performance.
 - [ ] **AI-Assisted Software Engineering Trends**: Track real developer productivity tools, coding agents, and benchmark updates relevant to your daily engineering workflow.
 
-### 4. 💼 Personal Holdings Deepening (Deferred)
+### 3. 💼 Personal Holdings Deepening (Deferred)
 - [ ] **Personal Portfolio Tracking**: Deferred until personal portfolio fetching mechanism/broker API is configured by Keertivaas.
 
 ---
 
 ## ✅ Recently Completed
+- [x] **Direct Email MP3 Audio Podcast Attachment**:
+  - Wired `EmailService.send_briefing()` to construct standard MIME `multipart/mixed` containers embedding the Edge-TTS generated audio podcast (`.mp3`) as a base64 encoded audio attachment (`audio/mpeg`).
+  - Updated `AgentOrchestrator` to automatically synthesize the 2–3 minute neural voice podcast on dispatch and attach it to both morning and evening briefings with zero-blocking failure tolerance.
+  - Added visual indicator badge (`🎙️ MP3 Attached`) to the email header for immediate mobile awareness.
 - [x] **Market Causal Attribution Engine ("Why It Moved")**:
   - Replaced static price percentages with sector-weighted and LLM causal explanations (e.g. *NIFTY dragged by IT sector de-rating following cautious global tech budgets; Gold boosted by safe-haven capital flows*).
   - Added material **Corporate Triggers & Watchlist Earnings alerts** (contract wins, dividend declarations, quarterly results) without ticker spam.

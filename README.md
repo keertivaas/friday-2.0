@@ -33,7 +33,7 @@ FRIDAY is an autonomous, serverless-ready personal intelligence core that runs o
 6. **Multi-Modal Output Layer**:
    - **🎙️ Neural Voice Podcast**: Microsoft Edge Neural TTS (`edge-tts`) generates high-fidelity 2-minute MP3 executive podcasts without any API keys.
    - **💬 Interactive Telegram Bot**: Two-way conversational interface supporting `/brief`, `/hero`, `/market`, `/weather`, and freeform natural queries.
-   - **📧 Email**: Responsive, email-safe 4-column HTML briefs sent via SMTP.
+   - **📧 Email with Direct MP3 Podcast Attachment**: Responsive, email-safe 4-column HTML briefs sent via SMTP with the 2–3 minute Edge-TTS generated audio podcast attached directly as an MP3 (`audio/mpeg`) for on-the-go listening.
    - **🌐 Cyber-HUD Web Dashboard**: Sci-fi Iron Man HUD interface with glowing telemetry ribbons, live weather card, visual orb visualizer, and briefing modal viewer.
 7. **📈 Market Causal Attribution Engine ("Why It Moved")**:
    - Replaces raw price changes with causal explanations linking indices and commodities to macro drivers (e.g. *NIFTY 50 slipped to 25,144 pressured by IT sector de-rating following cautious global tech budget guidance; Gold surged on safe-haven capital flows*).
@@ -104,7 +104,8 @@ Friday 2.0/
 │   ├── test_friday.py         # Core test suite
 │   ├── test_phase3.py         # Phase 3 & 3-Model Committee test suite
 │   ├── test_hybrid.py         # Dense + sparse hybrid engine test suite
-│   └── test_llm_improvements.py # LLM & algorithmic improvements test suite
+│   ├── test_llm_improvements.py # LLM & algorithmic improvements test suite
+│   └── test_email_audio.py    # Direct MP3 email attachment test suite
 ├── run_friday.py              # Local server launcher
 ├── Dockerfile                 # Cloud Run CPU container definition
 ├── requirements.txt           # Python dependencies (edge-tts, pydantic, etc.)

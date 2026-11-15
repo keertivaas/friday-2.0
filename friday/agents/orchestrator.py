@@ -224,9 +224,19 @@ class AgentOrchestrator:
             # Synthesize across all deduplicated candidate stories
             brief = BriefingSynthesizer.synthesize_morning_brief(weather, market, deduped)
 
+            # Generate Neural Voice Briefing Podcast (Edge-TTS)
+            audio_path = None
+            try:
+                from friday.outputs.audio import AudioBriefingEngine
+                audio_path = AudioBriefingEngine.generate_briefing_audio(brief)
+                if audio_path:
+                    brief["audio_path"] = audio_path
+            except Exception as e:
+                logger.warning(f"Audio briefing synthesis skipped: {e}")
+
             # Lazy import email service to prevent circular dependencies
             from friday.outputs.email_service import EmailService
-            email_status = EmailService.send_briefing(brief)
+            email_status = EmailService.send_briefing(brief, audio_path=audio_path)
 
             # Save in database
             SystemStateManager.save_briefing(
@@ -271,8 +281,18 @@ class AgentOrchestrator:
 
             brief = DifferenceEngine.synthesize_evening_brief(weather, market, deduped)
 
+            # Generate Neural Voice Briefing Podcast (Edge-TTS)
+            audio_path = None
+            try:
+                from friday.outputs.audio import AudioBriefingEngine
+                audio_path = AudioBriefingEngine.generate_briefing_audio(brief)
+                if audio_path:
+                    brief["audio_path"] = audio_path
+            except Exception as e:
+                logger.warning(f"Audio briefing synthesis skipped: {e}")
+
             from friday.outputs.email_service import EmailService
-            email_status = EmailService.send_briefing(brief)
+            email_status = EmailService.send_briefing(brief, audio_path=audio_path)
 
             SystemStateManager.save_briefing(
                 briefing_id=brief["id"],
