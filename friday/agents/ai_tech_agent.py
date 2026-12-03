@@ -41,13 +41,16 @@ class AITechAgent:
 
     @classmethod
     def answer_engineering_query(cls, query: str) -> str:
-        """Answers queries on frontend engineering, React ecosystem, and dev tooling."""
+        """Answers queries on frontend engineering, React ecosystem, AI-assisted SWE, and dev tooling."""
         stories = cls.get_engineering_intelligence(limit=3)
         if stories:
-            lines = ["🧑‍💻 Engineering Radar (Senior SDE / React / Web Ecosystem):"]
+            from friday.synthesis.synthesizer import BriefingSynthesizer
+            lines = ["🧑‍💻 Engineering Radar (Senior SDE / Frontend & AI-Assisted SWE):"]
             for s in stories:
-                why = s.get("why_it_matters") or "Impacts web architecture, performance, or dev productivity."
-                lines.append(f"• {s['title']} ({s['primary_source']})\n  Takeaway: {why}")
+                track = s.get("radar_track") or RelevanceRanker.classify_engineering_track(s)
+                why = s.get("why_it_matters") or BriefingSynthesizer.generate_why_it_matters(s)
+                src = s.get("primary_source") or s.get("source", "Engineering")
+                lines.append(f"• [{track}] {s['title']} ({src})\n  Takeaway: {why}")
             return "\n\n".join(lines)
         return "🧑‍💻 Engineering Radar: No disruptive architecture changes or major framework releases detected today. Your stack remains stable."
 

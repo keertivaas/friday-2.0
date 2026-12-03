@@ -31,7 +31,13 @@ DOMAIN_PROTOTYPES = {
     "frontend_engineering": {
         "react": 3.0, "next.js": 3.0, "typescript": 3.0, "frontend": 2.5, "javascript": 2.0,
         "vdom": 2.5, "bundler": 2.0, "vite": 2.5, "turbopack": 2.5, "server components": 3.0,
-        "state": 1.5, "compiler": 2.0, "ui": 2.0, "component": 1.5, "rendering": 2.0
+        "react compiler": 3.0, "oxc": 2.5, "rolldown": 2.5, "biome": 2.5, "web performance": 2.5,
+        "core web vitals": 2.5, "state": 1.5, "compiler": 2.0, "ui": 2.0, "component": 1.5, "rendering": 2.0
+    },
+    "ai_swe_engineering": {
+        "coding agent": 3.2, "swe-bench": 3.0, "copilot": 2.8, "cursor": 2.8, "claude code": 3.0,
+        "agentic": 2.5, "developer productivity": 2.8, "mcp": 2.8, "ide": 2.0, "code review": 2.2,
+        "automated testing": 2.2, "devtool": 2.2, "cli": 1.8, "refactor": 2.0
     },
     "macro_markets": {
         "rbi": 3.0, "fed": 3.0, "repo rate": 3.0, "interest rate": 2.5, "inflation": 2.5,

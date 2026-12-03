@@ -283,64 +283,49 @@ class BriefingSynthesizer:
             if us.get("available") and us.get("symbol") in ("^GSPC", "^IXIC", "NVDA", "AAPL"):
                 featured_quotes.append(us)
 
-        # Build email-safe table rows (4 per row)
-        chunk_size = 4
-        chunks = [featured_quotes[i:i + chunk_size] for i in range(0, len(featured_quotes), chunk_size)]
-        
-        table_rows_html = ""
-        for chunk in chunks:
-            tds_html = ""
-            for m in chunk:
-                color = "#00e676" if m.get("change", 0) >= 0 else "#ff5252"
-                sign = "+" if m.get("change", 0) >= 0 else ""
-                prefix = "$" if m.get("currency") == "USD" else "₹"
-                pct_str = f"{sign}{m.get('pct_change')}%"
-                tds_html += f"""
-                <td width="25%" align="center" style="padding: 5px; vertical-align: top;">
-                    <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 6px; text-align: center;">
-                        <div style="font-size: 11px; color: #8892b0; text-transform: uppercase; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{m.get('name', m.get('symbol'))}</div>
-                        <div style="font-size: 14px; font-weight: bold; color: #f8f9fa; margin: 3px 0;">{prefix}{m.get('price')}</div>
-                        <div style="font-size: 11px; color: {color}; font-weight: 700;">{pct_str}</div>
-                    </div>
-                </td>
-                """
-            # Pad empty cells if chunk < 4
-            while len(chunk) < 4:
-                tds_html += '<td width="25%"></td>'
-                chunk.append({})
-            table_rows_html += f"<tr>{tds_html}</tr>"
+        # Build mobile-friendly fluid quote cards (4-up on desktop, 2x2 on mobile Gmail, zero overflow)
+        cards_html = ""
+        for m in featured_quotes:
+            color = "#00e676" if m.get("change", 0) >= 0 else "#ff5252"
+            sign = "+" if m.get("change", 0) >= 0 else ""
+            prefix = "$" if m.get("currency") == "USD" else "₹"
+            pct_str = f"{sign}{m.get('pct_change')}%"
+            cards_html += f"""
+            <div class="market-card" style="display: inline-block; width: 47%; max-width: 162px; min-width: 130px; vertical-align: top; margin: 4px 1%; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); border-radius: 8px; padding: 10px 8px; text-align: center; box-sizing: border-box;">
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.3px;">{m.get('name', m.get('symbol'))}</div>
+                <div style="font-size: 15px; font-weight: 800; color: #f8f9fa; margin: 4px 0;">{prefix}{m.get('price')}</div>
+                <div style="display: inline-block; font-size: 11px; color: {color}; background: rgba(255,255,255,0.04); padding: 2px 7px; border-radius: 10px; font-weight: 700;">{pct_str}</div>
+            </div>
+            """
 
         market_table_html = f"""
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout: fixed; margin-top: 10px;">
-            {table_rows_html}
-        </table>
+        <div style="text-align: center; margin-top: 10px; font-size: 0;">
+            {cards_html}
+        </div>
         """
 
-        # "One Thing You Should Know" Hero Card (Email-safe table header)
+        # "One Thing You Should Know" Hero Card with Inline Category & Takeaway Badges
         one_thing_html = ""
         if one_thing:
             ot_why = one_thing.get("why_it_matters") or cls.generate_why_it_matters(one_thing)
-            ot_source = one_thing.get("primary_source", "Verified Source")
+            ot_source = one_thing.get("primary_source", one_thing.get("source", "Verified Source"))
+            ot_cat = str(one_thing.get("category", "ai")).lower()
+            ot_cat_label = CATEGORY_TITLES.get(ot_cat, ot_cat.upper())
             one_thing_html = f"""
-            <div style="background: linear-gradient(135deg, rgba(255, 183, 3, 0.14) 0%, rgba(255, 183, 3, 0.04) 100%); border: 1px solid #ffb703; border-radius: 12px; padding: 20px; margin-bottom: 26px; box-shadow: 0 4px 24px rgba(255, 183, 3, 0.15);">
-                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 10px;">
-                    <tr>
-                        <td align="left" style="font-size: 11px; font-weight: 800; color: #ffb703; letter-spacing: 1.5px; text-transform: uppercase;">
-                            ⭐ ONE THING YOU SHOULD KNOW
-                        </td>
-                        <td align="right" style="font-size: 10px; color: #ffb703cc; font-family: monospace; font-weight: 700;">
-                            30 SEC READ
-                        </td>
-                    </tr>
-                </table>
-                <h3 style="margin: 0 0 10px 0; font-size: 18px; color: #ffffff; line-height: 1.4; font-weight: 700;">
+            <div class="hero-card" style="background: linear-gradient(135deg, rgba(255, 183, 3, 0.14) 0%, rgba(255, 183, 3, 0.04) 100%); border: 1px solid #ffb703; border-radius: 12px; padding: 18px; margin-bottom: 22px; box-shadow: 0 4px 24px rgba(255, 183, 3, 0.15);">
+                <div style="margin-bottom: 10px;">
+                    <span style="display: inline-block; font-size: 11px; font-weight: 800; color: #ffb703; letter-spacing: 1.2px; text-transform: uppercase; margin-right: 8px;">⭐ ONE THING YOU SHOULD KNOW</span>
+                    <span style="display: inline-block; font-size: 10px; color: #ffb703; background: rgba(255,183,3,0.14); border: 1px solid rgba(255,183,3,0.35); padding: 2px 7px; border-radius: 10px; font-weight: 700; margin-right: 4px;">{ot_cat_label}</span>
+                    <span style="display: inline-block; font-size: 10px; color: #ffb703cc; font-family: monospace; font-weight: 700;">30 SEC READ</span>
+                </div>
+                <h3 style="margin: 0 0 8px 0; font-size: 18px; color: #ffffff; line-height: 1.4; font-weight: 700;">
                     <a href="{one_thing.get('url', '#')}" target="_blank" style="color: #ffffff; text-decoration: none;">{one_thing.get('title')}</a>
                 </h3>
-                <div style="font-size: 11px; color: #ffb70399; margin-bottom: 8px; text-transform: uppercase; font-weight: 600;">Source: {ot_source}</div>
+                <div style="font-size: 11px; color: #ffb703b3; margin-bottom: 8px; text-transform: uppercase; font-weight: 600;">Source: {ot_source}</div>
                 <p style="margin: 0 0 14px 0; font-size: 13px; color: #cbd5e1; line-height: 1.6;">{one_thing.get('summary')}</p>
                 <div style="background: rgba(0,0,0,0.35); border-left: 3px solid #ffb703; padding: 10px 14px; border-radius: 0 6px 6px 0;">
-                    <div style="color: #ffb703; font-size: 11px; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">The Bottom Line:</div>
-                    <div style="color: #f8fafc; font-size: 13px; margin-top: 3px; line-height: 1.5;">{ot_why}</div>
+                    <span style="display: inline-block; background: rgba(255,183,3,0.16); color: #ffb703; font-size: 10px; text-transform: uppercase; font-weight: 800; letter-spacing: 0.6px; padding: 2px 7px; border-radius: 4px; margin-bottom: 5px;">🎯 The Bottom Line</span>
+                    <div style="color: #f8fafc; font-size: 13px; line-height: 1.5;">{ot_why}</div>
                 </div>
                 {f'<div style="margin-top: 10px; font-size: 11px; color: #ffb703cc; background: rgba(255, 183, 3, 0.08); border: 1px dashed rgba(255, 183, 3, 0.4); border-radius: 6px; padding: 6px 10px;">🗳️ <b>3-Model Committee Consensus:</b> {one_thing.get("voting", {}).get("breakdown", "Evaluated by Tech, Macro & Pragmatic Judges")} | Score: {one_thing.get("voting", {}).get("consensus_score", 9.0)}/10 ({one_thing.get("voting", {}).get("confidence", "Consensus")})</div>' if one_thing.get("voting") else ''}
             </div>
@@ -360,7 +345,7 @@ class BriefingSynthesizer:
                 src = item.get("primary_source", item.get("source", "Source"))
                 if cat_key == "mtech":
                     dist = cls.generate_mtech_distillation(item)
-                    arxiv_badge = f"<span style='font-size: 10px; background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 6px; border-radius: 4px; margin-left: 6px;'>arXiv: {item.get('arxiv_id', 'cs.AI/CL')}</span>" if item.get("arxiv_id") else ""
+                    arxiv_badge = f"<span style='display: inline-block; font-size: 10px; background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 6px; border-radius: 4px; margin-left: 4px;'>arXiv: {item.get('arxiv_id', 'cs.AI/CL')}</span>" if item.get("arxiv_id") else ""
                     items_html += f"""
                     <li style="margin-bottom: 16px; color: #cbd5e1; line-height: 1.55; font-size: 13px;">
                         <strong><a href="{item.get('url', '#')}" target="_blank" style="color: #f1f5f9; text-decoration: none; font-size: 14px;">{item.get('title')}</a></strong>
@@ -373,20 +358,27 @@ class BriefingSynthesizer:
                     """
                 else:
                     why = item.get("why_it_matters") or cls.generate_why_it_matters(item)
+                    track_badge = ""
+                    if cat_key == "engineering":
+                        track_label = item.get("radar_track") or RelevanceRanker.classify_engineering_track(item)
+                        track_badge = f"<span style='display: inline-block; font-size: 10px; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); padding: 1px 7px; border-radius: 10px; font-weight: 700; margin-left: 6px; vertical-align: middle;'>{track_label}</span>"
                     items_html += f"""
                     <li style="margin-bottom: 14px; color: #cbd5e1; line-height: 1.55; font-size: 13px;">
                         <strong><a href="{item.get('url', '#')}" target="_blank" style="color: #f1f5f9; text-decoration: none; font-size: 14px;">{item.get('title')}</a></strong>
-                        <span style="font-size: 11px; color: #94a3b8; margin-left: 6px;">({src})</span>
+                        {track_badge}
+                        <span style="font-size: 11px; color: #94a3b8; margin-left: 4px;">({src})</span>
                         <div style="color: #94a3b8; font-size: 12px; margin-top: 4px; line-height: 1.5;">{item.get('summary')}</div>
-                        <div style="color: {accent_color}; font-size: 12px; margin-top: 4px; line-height: 1.4;">→ <em>{why}</em></div>
+                        <div style="color: {accent_color}; font-size: 12px; margin-top: 5px; line-height: 1.45;">
+                            <span style="display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 4px; margin-right: 5px;">Takeaway</span><em>{why}</em>
+                        </div>
                     </li>
                     """
 
             sections_html += f"""
-            <div style="margin-bottom: 24px; padding: 16px 18px; background: rgba(255,255,255,0.02); border-left: 4px solid {accent_color}; border-radius: 0 10px 10px 0; border: 1px solid rgba(255,255,255,0.06); border-left-width: 4px;">
-                <div style="font-size: 13px; font-weight: 800; color: {accent_color}; letter-spacing: 1px; margin-bottom: 3px;">{cat_title}</div>
+            <div class="section-card" style="margin-bottom: 20px; padding: 15px 16px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-left: 4px solid {accent_color}; border-radius: 0 10px 10px 0;">
+                <div style="font-size: 13px; font-weight: 800; color: {accent_color}; letter-spacing: 0.8px; margin-bottom: 3px;">{cat_title}</div>
                 <div style="font-size: 11px; color: #64748b; margin-bottom: 12px;">{cat_sub}</div>
-                <ul style="margin: 0; padding-left: 18px;">
+                <ul class="section-list" style="margin: 0; padding-left: 16px;">
                     {items_html}
                 </ul>
             </div>
@@ -394,9 +386,11 @@ class BriefingSynthesizer:
 
         diff_section_html = ""
         if diff_data:
+            new_cnt = diff_data.get("new_count", len(diff_data.get("new_stories", [])))
+            delta_badge = f"<span style='display: inline-block; font-size: 10px; background: rgba(255,183,3,0.16); color: #ffb703; border: 1px solid rgba(255,183,3,0.4); padding: 2px 7px; border-radius: 10px; font-weight: 800; margin-left: 6px;'>+{new_cnt} NEW</span>"
             diff_section_html = f"""
-            <div style="background: rgba(255, 183, 3, 0.06); border: 1px solid rgba(255, 183, 3, 0.3); border-radius: 10px; padding: 16px 18px; margin-bottom: 24px;">
-                <div style="font-size: 11px; color: #ffb703; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">⚡ Intraday Difference Engine (Material Changes)</div>
+            <div style="background: rgba(255, 183, 3, 0.06); border: 1px solid rgba(255, 183, 3, 0.3); border-radius: 10px; padding: 15px 16px; margin-bottom: 22px;">
+                <div style="font-size: 11px; color: #ffb703; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">⚡ Intraday Difference Engine {delta_badge}</div>
                 <div style="font-size: 13px; color: #e2e8f0; line-height: 1.6;">{diff_data.get('summary', 'Material changes tracked.')}</div>
             </div>
             """
@@ -420,25 +414,31 @@ class BriefingSynthesizer:
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title>{title}</title>
+            <style>
+                @media only screen and (max-width: 600px) {{
+                    .email-body {{ padding: 10px 6px !important; }}
+                    .email-shell {{ padding: 16px 14px !important; border-radius: 10px !important; }}
+                    .hero-card, .section-card {{ padding: 14px 12px !important; }}
+                    .section-list {{ padding-left: 14px !important; }}
+                    .market-card {{ width: 47% !important; max-width: none !important; min-width: 0 !important; margin: 4px 1.2% !important; }}
+                    .header-badges {{ margin-top: 10px !important; }}
+                }}
+            </style>
         </head>
-        <body style="margin: 0; padding: 24px 10px; background: #070d19; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f8f9fa;">
-            <div style="max-width: 760px; margin: 0 auto; background: #0d1b2a; border: 1px solid rgba(100, 255, 218, 0.25); border-radius: 14px; padding: 28px; box-shadow: 0 12px 36px rgba(0,0,0,0.65);">
+        <body class="email-body" style="margin: 0; padding: 20px 10px; background: #070d19; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f8f9fa;">
+            <div class="email-shell" style="max-width: 740px; margin: 0 auto; background: #0d1b2a; border: 1px solid rgba(100, 255, 218, 0.25); border-radius: 14px; padding: 24px; box-shadow: 0 12px 36px rgba(0,0,0,0.65); box-sizing: border-box;">
                 
-                <!-- Header (Email-safe table) -->
-                <div style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 18px; margin-bottom: 22px;">
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                        <tr>
-                            <td align="left">
-                                <h1 style="margin: 0; font-size: 24px; color: #64ffda; letter-spacing: 1.5px; font-weight: 800;">FRIDAY 2.0</h1>
-                                <div style="font-size: 13px; color: #ccd6f6; margin-top: 4px;">{title} for <strong>{USER_NAME}</strong></div>
-                                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{date_str}</div>
-                            </td>
-                            <td align="right" style="vertical-align: top;">
-                                <span style="font-size: 11px; background: rgba(100,255,218,0.12); color: #64ffda; border: 1px solid #64ffda66; padding: 4px 10px; border-radius: 12px; font-weight: 600; white-space: nowrap;">⏱️ ~5 min read</span>
-                                <span style="font-size: 11px; background: rgba(167,139,250,0.14); color: #a78bfa; border: 1px solid #a78bfa66; padding: 4px 10px; border-radius: 12px; font-weight: 600; white-space: nowrap; margin-left: 6px;">🎙️ MP3 Attached</span>
-                            </td>
-                        </tr>
-                    </table>
+                <!-- Header (Fluid Single-Column Mobile-Safe) -->
+                <div style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 16px; margin-bottom: 20px;">
+                    <div>
+                        <h1 style="margin: 0; font-size: 22px; color: #64ffda; letter-spacing: 1.5px; font-weight: 800;">FRIDAY 2.0</h1>
+                        <div style="font-size: 13px; color: #ccd6f6; margin-top: 4px;">{title} for <strong>{USER_NAME}</strong></div>
+                        <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{date_str}</div>
+                    </div>
+                    <div class="header-badges" style="margin-top: 10px;">
+                        <span style="display: inline-block; font-size: 11px; background: rgba(100,255,218,0.12); color: #64ffda; border: 1px solid #64ffda66; padding: 3px 9px; border-radius: 12px; font-weight: 600; margin-right: 6px; margin-bottom: 4px;">⏱️ ~5 min read</span>
+                        <span style="display: inline-block; font-size: 11px; background: rgba(167,139,250,0.14); color: #a78bfa; border: 1px solid #a78bfa66; padding: 3px 9px; border-radius: 12px; font-weight: 600; margin-bottom: 4px;">🎙️ MP3 Attached</span>
+                    </div>
                 </div>
 
                 <!-- One Thing You Should Know -->

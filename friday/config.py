@@ -142,9 +142,10 @@ RSS_FEEDS = {
         "https://news.ycombinator.com/rss"
     ],
     "engineering": [
-        "https://hnrss.org/newest?q=React",
+        "https://hnrss.org/frontpage?q=React+OR+Next.js+OR+TypeScript+OR+Vite+OR+Turbopack",
         "https://github.blog/feed/",
-        "https://hnrss.org/frontpage?q=frontend+OR+architecture+OR+TypeScript"
+        "https://hnrss.org/frontpage?q=coding+agent+OR+Claude+Code+OR+Cursor+OR+SWE-bench+OR+Copilot",
+        "https://hnrss.org/frontpage?q=frontend+OR+web+performance+OR+architecture"
     ],
     "mtech": [
         "https://rss.arxiv.org/rss/cs.AI",

@@ -6,20 +6,18 @@
 
 ## 📌 Active / Upcoming Priorities
 
-### 1. 📧 Email Formatting & Mobile Readability Tuning
-- [ ] **Mobile-Optimized Email Layout**: Further refine the responsive HTML email template for flawless single-column reading on Gmail Android/iOS.
-- [ ] **Inline Key Takeaway Badges**: Enhance the visual hierarchy of the "One Thing You Should Know" hero card and intraday deltas.
-
-### 2. 🧑‍💻 Senior SDE & Engineering Career Radar
-- [ ] **Frontend & Web Architecture Radar**: Filter practical shifts across React, Next.js, TypeScript tooling, and modern web performance.
-- [ ] **AI-Assisted Software Engineering Trends**: Track real developer productivity tools, coding agents, and benchmark updates relevant to your daily engineering workflow.
-
-### 3. 💼 Personal Holdings Deepening (Deferred)
+### 1. 💼 Personal Holdings Deepening (Deferred)
 - [ ] **Personal Portfolio Tracking**: Deferred until personal portfolio fetching mechanism/broker API is configured by Keertivaas.
 
 ---
 
 ## ✅ Recently Completed
+- [x] **Email Formatting & Mobile Gmail Tuning**:
+  - Replaced the fixed 4-column market `<table>` in `friday/synthesis/synthesizer.py` with fluid `.market-card` blocks (4-up on desktop, clean 2x2 on narrow mobile viewports with zero clipping) and added a responsive `@media (max-width: 600px)` stylesheet + fluid header badge wrapping.
+  - Added inline Hero category & `🎯 The Bottom Line` badges, `+N NEW` Intraday Delta badges, `Takeaway` pills, and Engineering track badges.
+- [x] **Senior SDE & Engineering Career Radar**:
+  - Upgraded `RSS_FEEDS["engineering"]` in `friday/config.py` from unvetted `hnrss/newest` to vetted frontpage feeds covering React/Next.js/TypeScript/Vite/Turbopack and AI-assisted software engineering (Claude Code, Cursor, Copilot, SWE-bench).
+  - Added `ai_swe_engineering` semantic vector prototype (`friday/relevance/embeddings.py`), `ENGINEERING_NOISE_PATTERNS` job/tutorial filtering, and `classify_engineering_track()` tagging (`Frontend & Web Arch`, `AI-Assisted SWE`, `Systems & DevTooling`) in `friday/relevance/ranker.py`.
 - [x] **Reasoning-Class LLM Upgrade & Structured JSON Pipeline**:
   - Upgraded default free-tier models in `friday/config.py` (`openai/gpt-oss-120b` + `llama-3.3-70b-versatile` on Groq, `gpt-oss-120b` + `qwen-3.8-27b` on Cerebras, `gemini-3.8-flash` + `gemini-3.5-flash-lite` on Gemini, and `Qwen/Qwen3-32B` + `Llama-3.3-70B-Instruct` on HF Unified Router `router.huggingface.co/v1`).
   - Added `LLMClient.generate_raw()` and `LLMClient.generate_json()` with native JSON mode, `<think>`/fence stripping, Pydantic schema validation, and automatic model failover.

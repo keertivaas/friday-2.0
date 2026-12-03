@@ -262,6 +262,91 @@ class TestLLMImprovements(unittest.TestCase):
 
         print("[OK] Batched takeaways and LLM semantic critic reflection verified.")
 
+    def test_08_senior_sde_engineering_radar_filtering_and_tracks(self):
+        """Verifies Engineering Radar filters job/beginner noise and classifies Frontend vs AI-Assisted SWE tracks."""
+        candidates = [
+            {
+                "id": "eng_fe",
+                "title": "Next.js 16 ships React Compiler auto-memoization and Turbopack persistent caching",
+                "summary": "Significant build speed and Core Web Vitals performance gains for React/TypeScript apps.",
+                "category": "engineering"
+            },
+            {
+                "id": "eng_ai_swe",
+                "title": "Claude Code and Cursor MCP workflows improve automated refactoring on SWE-bench",
+                "summary": "Coding agent benchmarks show faster multi-file developer productivity.",
+                "category": "engineering"
+            },
+            {
+                "id": "eng_noise",
+                "title": "Startup XYZ is hiring Senior React Engineers (100 days of React portfolio)",
+                "summary": "Career fair and beginner tutorial for portfolio building.",
+                "category": "engineering"
+            },
+            {
+                "id": "hero_ai",
+                "title": "DeepSeek V4 open-weight frontier reasoning model beats closed benchmarks",
+                "summary": "Breakthrough open-weights release with major SWE-bench and reasoning leap.",
+                "category": "ai",
+                "is_cross_verified": True,
+                "source_count": 3
+            }
+        ]
+
+        grouped = RelevanceRanker.rank_and_group(candidates)
+        eng_items = grouped["sections"].get("engineering", [])
+        titles = [e["title"] for e in eng_items]
+
+        self.assertTrue(any("Next.js 16" in t for t in titles))
+        self.assertTrue(any("Claude Code" in t for t in titles))
+        self.assertFalse(any("is hiring" in t.lower() for t in titles))
+
+        fe_item = next(e for e in eng_items if "Next.js 16" in e["title"])
+        ai_item = next(e for e in eng_items if "Claude Code" in e["title"])
+        self.assertEqual(fe_item["radar_track"], "Frontend & Web Arch")
+        self.assertEqual(ai_item["radar_track"], "AI-Assisted SWE")
+        print("[OK] Senior SDE Engineering Radar verified: filtered noise & tagged Frontend + AI-Assisted SWE tracks.")
+
+    def test_09_mobile_gmail_layout_and_inline_badges(self):
+        """Verifies fluid mobile Gmail cards, media queries, and inline Hero/Delta/Engineering badges."""
+        briefing = {
+            "title": "Evening Executive Brief (Intraday Diff) — 03 Dec 2026",
+            "type": "evening",
+            "weather": {"summary": "Clear evening in Chennai."},
+            "market": {
+                "narrative": "NIFTY steady; Gold higher.",
+                "commodities": [{"symbol": "GC=F", "name": "Gold", "price": 3880.0, "change": 15.0, "pct_change": 0.4, "currency": "USD", "available": True}],
+                "india": [{"symbol": "^NSEI", "name": "NIFTY 50", "price": 25500.0, "change": 50.0, "pct_change": 0.2, "currency": "INR", "available": True}],
+                "us": [{"symbol": "^GSPC", "name": "S&P 500", "price": 7400.0, "change": -10.0, "pct_change": -0.1, "currency": "USD", "available": True}]
+            },
+            "diff": {"summary": "3 new updates.", "new_count": 3},
+            "one_thing_to_know": {
+                "title": "OpenAI ships new reasoning update",
+                "summary": "Faster tool use.",
+                "category": "ai",
+                "why_it_matters": "Directly improves agentic coding workflows."
+            },
+            "sections": {
+                "engineering": [
+                    {
+                        "title": "Vite 7 Rolldown bundler enters stable release",
+                        "summary": "10x faster production TypeScript builds.",
+                        "category": "engineering",
+                        "radar_track": "Frontend & Web Arch",
+                        "why_it_matters": "Cuts CI build times for modern React monorepos."
+                    }
+                ]
+            }
+        }
+        html = BriefingSynthesizer.format_html_briefing(briefing)
+        self.assertIn("@media only screen and (max-width: 600px)", html)
+        self.assertIn('class="market-card"', html)
+        self.assertNotIn("table-layout: fixed", html)
+        self.assertIn("🎯 The Bottom Line", html)
+        self.assertIn("+3 NEW", html)
+        self.assertIn("Frontend &amp; Web Arch" if False else "Frontend & Web Arch", html)
+        print("[OK] Mobile Gmail single-column layout and inline takeaway badges verified.")
+
 if __name__ == "__main__":
     unittest.main()
 

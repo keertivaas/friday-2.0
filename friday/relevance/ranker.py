@@ -44,8 +44,26 @@ HERO_DISQUALIFIERS = [
     r"sports meet", r"annual day", r"memorial"
 ]
 
+ENGINEERING_NOISE_PATTERNS = [
+    r"\bis hiring\b", r"\bwe are hiring\b", r"\bjob opening\b", r"\bcareer fair\b",
+    r"\bbeginner tutorial\b", r"\bfor beginners\b", r"\bmy portfolio\b", r"\b100 days of\b"
+]
+
 class RelevanceRanker:
     """Scores, filters, and ranks stories to select top candidates for briefing."""
+
+    @staticmethod
+    def classify_engineering_track(story: Dict[str, Any]) -> str:
+        """Tags an engineering story with Keertivaas's primary Senior SDE radar track."""
+        text = f"{story.get('title', '')} {story.get('summary', '')}".lower()
+        ai_swe_score = SemanticVectorEngine.get_domain_affinity(text, "ai_swe_engineering")
+        fe_score = SemanticVectorEngine.get_domain_affinity(text, "frontend_engineering")
+
+        if any(k in text for k in ["coding agent", "swe-bench", "copilot", "cursor", "claude code", "mcp", "devin"]) or (ai_swe_score > fe_score and ai_swe_score >= 0.12):
+            return "AI-Assisted SWE"
+        if any(k in text for k in ["react", "next.js", "typescript", "frontend", "vite", "turbopack", "biome", "rolldown", "web performance", "server components"]) or fe_score >= 0.12:
+            return "Frontend & Web Arch"
+        return "Systems & DevTooling"
 
     @classmethod
     def is_low_value(cls, text: str) -> bool:
@@ -91,9 +109,13 @@ class RelevanceRanker:
         elif cat == "world":
             score += 4.0
 
-        # Keyword boosters for Senior SDE (React, frontend, typescript) and MTech
-        if any(w in text for w in ["react", "frontend", "typescript", "developer productivity"]):
-            score += 4.0
+        # Keyword boosters for Senior SDE (React, Next.js, TypeScript, AI-Assisted SWE) and MTech
+        if any(w in text for w in [
+            "react", "next.js", "frontend", "typescript", "vite", "turbopack", "react compiler",
+            "web performance", "coding agent", "swe-bench", "cursor", "claude code", "copilot",
+            "developer productivity"
+        ]):
+            score += 4.5
         if any(w in text for w in ["arxiv", "nlp", "attention", "transformer", "reasoning model"]):
             score += 4.0
 
@@ -166,7 +188,11 @@ class RelevanceRanker:
 
         profile_vectors = {
             "ai_mtech": ["deep learning", "neural", "attention", "transformer", "llm", "reasoning", "benchmark", "quantization", "weights", "arxiv", "cs.ai", "cs.cl", "agentic", "inference", "swe-bench"],
-            "engineering": ["react", "typescript", "architecture", "compiler", "runtime", "distributed", "kubernetes", "backend", "frontend", "concurrency", "performance", "api"],
+            "engineering": [
+                "react", "next.js", "typescript", "architecture", "compiler", "runtime", "distributed",
+                "kubernetes", "backend", "frontend", "concurrency", "performance", "api",
+                "vite", "turbopack", "coding agent", "cursor", "copilot", "claude code", "mcp"
+            ],
             "macro_markets": ["nifty", "sensex", "rbi", "fed", "inflation", "gold", "silver", "semiconductor", "yields", "repo rate"],
             "regional_transit": ["chennai", "metro", "transit", "cmrl", "weather", "cyclone", "rainfall", "tamil nadu"]
         }
@@ -340,7 +366,7 @@ class RelevanceRanker:
             "tamil_nadu": 2,
             "ai": 4 if ai_high_count >= 3 else 3,
             "tech": 2,
-            "engineering": 2,
+            "engineering": 3,
             "mtech": 2,
             "wildcard": 1
         }
@@ -368,12 +394,21 @@ class RelevanceRanker:
                 if score < thresh and not is_academic:
                     continue
             elif cat == "engineering":
-                is_eng = (
-                    any(k in text for k in ["react", "next.js", "typescript", "compiler", "runtime", "architecture", "frontend", "concurrency"]) or
+                if any(re.search(pat, text) for pat in ENGINEERING_NOISE_PATTERNS):
+                    continue
+                is_frontend = (
+                    any(k in text for k in ["react", "next.js", "typescript", "frontend", "vite", "turbopack", "biome", "rolldown", "web performance"]) or
                     SemanticVectorEngine.get_domain_affinity(text, "frontend_engineering") >= 0.12
                 )
-                if score < thresh and not is_eng:
+                is_ai_swe = (
+                    any(k in text for k in ["coding agent", "swe-bench", "copilot", "cursor", "claude code", "mcp", "developer productivity", "automated testing"]) or
+                    SemanticVectorEngine.get_domain_affinity(text, "ai_swe_engineering") >= 0.12
+                )
+                is_systems = any(k in text for k in ["compiler", "runtime", "architecture", "concurrency", "kubernetes", "distributed"])
+                if score < thresh and not (is_frontend or is_ai_swe or is_systems):
                     continue
+                s = dict(s)
+                s["radar_track"] = cls.classify_engineering_track(s)
             elif cat == "tamil_nadu":
                 # Strict anti-triviality: filter routine civic maintenance
                 if any(re.search(disq, text) for disq in HERO_DISQUALIFIERS):

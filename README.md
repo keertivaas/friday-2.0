@@ -33,7 +33,7 @@ FRIDAY is an autonomous, serverless-ready personal intelligence core that runs o
 6. **Multi-Modal Output Layer**:
    - **🎙️ Neural Voice Podcast**: Microsoft Edge Neural TTS (`edge-tts`) generates high-fidelity 2-minute MP3 executive podcasts without any API keys.
    - **💬 Interactive Telegram Bot**: Two-way conversational interface supporting `/brief`, `/hero`, `/market`, `/weather`, and freeform natural queries.
-   - **📧 Email with Direct MP3 Podcast Attachment**: Responsive, email-safe 4-column HTML briefs sent via SMTP with the 2–3 minute Edge-TTS generated audio podcast attached directly as an MP3 (`audio/mpeg`) for on-the-go listening.
+   - **📧 Email with Direct MP3 Podcast Attachment**: Responsive, mobile-tuned HTML briefs (fluid market cards, inline takeaway & delta badges) sent via SMTP with the 2–3 minute Edge-TTS generated audio podcast attached directly as an MP3 (`audio/mpeg`) for on-the-go listening.
    - **🌐 Cyber-HUD Web Dashboard**: Sci-fi Iron Man HUD interface with glowing telemetry ribbons, live weather card, visual orb visualizer, and briefing modal viewer.
 7. **📈 Market Causal Attribution Engine ("Why It Moved")**:
    - Replaces raw price changes with causal explanations linking indices and commodities to macro drivers (e.g. *NIFTY 50 slipped to 25,144 pressured by IT sector de-rating following cautious global tech budget guidance; Gold surged on safe-haven capital flows*).
