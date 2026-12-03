@@ -130,13 +130,8 @@ class DifferenceEngine:
         one_thing = grouped.get("one_thing_to_know")
         sections = grouped.get("sections", {})
 
-        # Ensure "why_it_matters" is populated
-        if one_thing and not one_thing.get("why_it_matters"):
-            one_thing["why_it_matters"] = BriefingSynthesizer.generate_why_it_matters(one_thing)
-        for cat, items in sections.items():
-            for item in items:
-                if not item.get("why_it_matters"):
-                    item["why_it_matters"] = BriefingSynthesizer.generate_why_it_matters(item)
+        # Ensure story-specific "why_it_matters" takeaways (batched LLM call + deterministic fallback)
+        BriefingSynthesizer.enrich_batch_why_it_matters(one_thing, sections)
 
         briefing_data = {
             "id": briefing_id,
@@ -151,6 +146,9 @@ class DifferenceEngine:
             "stories": stories_to_include,
             "timestamp": get_ist_now().isoformat()
         }
+
+        # Run Agentic Critic inspection & self-reflection on evening diff too
+        briefing_data["critic_evaluation"] = BriefingSynthesizer.run_agentic_critic(briefing_data)
 
         # Render HTML
         briefing_data["html_content"] = BriefingSynthesizer.format_html_briefing(briefing_data)

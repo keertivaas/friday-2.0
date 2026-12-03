@@ -149,17 +149,66 @@ class TopicVotingCommittee:
         return max(1.0, min(10.0, round(base_score, 1)))
 
     @classmethod
-    def evaluate_candidate(cls, story: Dict[str, Any]) -> Dict[str, Any]:
+    def _evaluate_with_llm_committee(cls, candidates: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
         """
-        Evaluates a candidate story across all 3 judges using dense + sparse hybrid signals.
+        Invokes the 3-Judge Mixture-of-Judges Committee in a single structured JSON pass
+        to score candidate stories across Tech, Macro, and Pragmatic axes.
+        Returns mapping {story_id: {"tech": float, "macro": float, "pragmatic": float, "reason": str}}.
         """
-        score_tech = cls.score_heuristic_perspective(story, "tech")
-        score_macro = cls.score_heuristic_perspective(story, "macro")
-        score_pragmatic = cls.score_heuristic_perspective(story, "pragmatic")
+        if not candidates or not LLMClient.has_live_provider():
+            return {}
 
-        # Weights: Tech (40%), Macro (30%), Pragmatic/Civic (30%)
+        candidate_lines = []
+        for idx, s in enumerate(candidates):
+            sid = str(s.get("id") or f"cand_{idx}")
+            cat = s.get("category", "general")
+            title = s.get("title", "")[:160]
+            summary = s.get("summary", "")[:240]
+            candidate_lines.append(f'- id="{sid}" | category={cat} | title="{title}" | summary="{summary}"')
+
+        prompt = (
+            "Evaluate the following candidate stories using FRIDAY's 3-Judge Mixture-of-Judges Committee.\n"
+            f"1) Judge Tech: {JUDGE_PROMPTS['tech']}\n"
+            f"2) Judge Macro: {JUDGE_PROMPTS['macro']}\n"
+            f"3) Judge Pragmatic: {JUDGE_PROMPTS['pragmatic']}\n\n"
+            "Candidates:\n" + "\n".join(candidate_lines) + "\n\n"
+            "Return strictly a JSON object with key 'evaluations' mapping each candidate id to "
+            '{"tech": <1.0-10.0>, "macro": <1.0-10.0>, "pragmatic": <1.0-10.0>, "reason": "<concise rationale>"}.'
+        )
+
+        parsed = LLMClient.generate_json(prompt, max_tokens=1200)
+        if not parsed or not isinstance(parsed.get("evaluations"), dict):
+            return {}
+
+        cleaned: Dict[str, Dict[str, Any]] = {}
+        for sid, vals in parsed["evaluations"].items():
+            if not isinstance(vals, dict):
+                continue
+            try:
+                t = max(1.0, min(10.0, float(vals.get("tech", 5.0))))
+                m = max(1.0, min(10.0, float(vals.get("macro", 5.0))))
+                p = max(1.0, min(10.0, float(vals.get("pragmatic", 5.0))))
+                cleaned[str(sid)] = {
+                    "tech": round(t, 1),
+                    "macro": round(m, 1),
+                    "pragmatic": round(p, 1),
+                    "reason": str(vals.get("reason", ""))[:200]
+                }
+            except (TypeError, ValueError):
+                continue
+        return cleaned
+
+    @classmethod
+    def _compute_consensus_payload(
+        cls,
+        story: Dict[str, Any],
+        score_tech: float,
+        score_macro: float,
+        score_pragmatic: float,
+        reason: str = ""
+    ) -> Dict[str, Any]:
+        """Builds normalized voting score breakdown and confidence label."""
         w_tech, w_macro, w_pragmatic = 0.40, 0.30, 0.30
-
         full_text = (story.get("title", "") + " " + story.get("summary", "")).lower()
         if any(term in full_text for term in ["cyclone", "red alert", "heavy rainfall", "flood warning"]):
             w_pragmatic = 0.50
@@ -179,31 +228,66 @@ class TopicVotingCommittee:
         else:
             confidence = "Specialized (Domain Polarized)"
 
-        return {
+        payload = {
             "story_id": story.get("id", ""),
             "title": story.get("title", ""),
             "scores": {
-                "tech": score_tech,
-                "macro": score_macro,
-                "pragmatic": score_pragmatic
+                "tech": round(score_tech, 1),
+                "macro": round(score_macro, 1),
+                "pragmatic": round(score_pragmatic, 1)
             },
             "consensus_score": consensus_score,
             "confidence": confidence,
-            "breakdown": f"Tech: {score_tech} | Macro: {score_macro} | Pragmatic: {score_pragmatic}"
+            "breakdown": f"Tech: {round(score_tech, 1)} | Macro: {round(score_macro, 1)} | Pragmatic: {round(score_pragmatic, 1)}"
         }
+        if reason:
+            payload["reason"] = reason
+        return payload
 
     @classmethod
-    def vote_and_rank(cls, candidates: List[Dict[str, Any]], top_k: int = 5) -> Dict[str, Any]:
+    def evaluate_candidate(cls, story: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Evaluates a candidate story across all 3 judges using dense + sparse hybrid signals.
+        """
+        score_tech = cls.score_heuristic_perspective(story, "tech")
+        score_macro = cls.score_heuristic_perspective(story, "macro")
+        score_pragmatic = cls.score_heuristic_perspective(story, "pragmatic")
+        return cls._compute_consensus_payload(story, score_tech, score_macro, score_pragmatic)
+
+    @classmethod
+    def vote_and_rank(cls, candidates: List[Dict[str, Any]], top_k: int = 5, use_llm: bool = True) -> Dict[str, Any]:
         """
         Submits candidates to the 3-Model Voting Committee.
-        Computes hybrid rank by combining Committee Consensus with Domain Information Leverage.
+        Combines live LLM 3-Judge reasoning (when configured) with calibrated dense+sparse
+        guardrails and Domain Information Leverage.
         """
         if not candidates:
             return {"hero_story": None, "ranked_candidates": [], "committee_verdict": "No candidates provided"}
 
+        llm_scores = cls._evaluate_with_llm_committee(candidates[:8]) if use_llm else {}
+
         evaluations = []
-        for story in candidates:
+        for idx, story in enumerate(candidates):
             evaluation = cls.evaluate_candidate(story)
+            sid = str(story.get("id") or f"cand_{idx}")
+
+            # Blend live LLM Judge scores with deterministic guardrails when available
+            if sid in llm_scores:
+                ls = llm_scores[sid]
+                h_scores = evaluation["scores"]
+                blended_tech = (0.65 * ls["tech"]) + (0.35 * h_scores["tech"])
+                blended_macro = (0.65 * ls["macro"]) + (0.35 * h_scores["macro"])
+                blended_pragmatic = (0.65 * ls["pragmatic"]) + (0.35 * h_scores["pragmatic"])
+
+                # Preserve strict anti-triviality ceiling for disqualified civic items
+                full_text = f"{story.get('title', '')} {story.get('summary', '')}".lower()
+                if any(dq in full_text for dq in CRITERIA_KEYWORDS["pragmatic"]["disqualifiers"]):
+                    blended_pragmatic = min(blended_pragmatic, 3.5)
+
+                evaluation = cls._compute_consensus_payload(
+                    story, blended_tech, blended_macro, blended_pragmatic, reason=ls.get("reason", "")
+                )
+
             evaluated_story = dict(story)
             evaluated_story["voting"] = evaluation
             evaluated_story["consensus_score"] = evaluation["consensus_score"]

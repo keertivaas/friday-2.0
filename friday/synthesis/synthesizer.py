@@ -141,43 +141,97 @@ class BriefingSynthesizer:
         return f"Material industry signal regarding {topic_phrase}: warrants executive awareness for strategic planning."
 
     @classmethod
+    def enrich_batch_why_it_matters(
+        cls,
+        one_thing: Optional[Dict[str, Any]],
+        sections: Dict[str, List[Dict[str, Any]]]
+    ) -> None:
+        """
+        Generates story-specific, non-generic 'Why It Matters' takeaways in a single batched
+        LLM JSON call across the Hero story and active sections, falling back to
+        generate_why_it_matters() when offline or if an item is omitted.
+        """
+        from friday.llm.client import LLMClient
+
+        candidates: List[Dict[str, Any]] = []
+        if one_thing and not one_thing.get("why_it_matters"):
+            candidates.append(one_thing)
+        for cat, items in sections.items():
+            if cat == "mtech":
+                continue
+            for item in items:
+                if not item.get("why_it_matters"):
+                    candidates.append(item)
+
+        if candidates and LLMClient.has_live_provider():
+            lines = []
+            id_map: Dict[str, Dict[str, Any]] = {}
+            for idx, st in enumerate(candidates):
+                sid = str(st.get("id") or f"story_{idx}")
+                id_map[sid] = st
+                cat = st.get("category", "general")
+                title = st.get("title", "")[:160]
+                summary = st.get("summary", "")[:240]
+                lines.append(f'- id="{sid}" | category={cat} | title="{title}" | summary="{summary}"')
+
+            prompt = (
+                "You are FRIDAY synthesizing personalized 'Why It Matters' takeaways for Keertivaas "
+                "(Senior SDE, Frontend/React/TypeScript engineer, AI/ML MTech student in Chennai, India).\n"
+                "For each story below, write ONE sharp, concrete, story-specific sentence (12-28 words) "
+                "explaining the real implication — never repeat canned boilerplate or invent facts.\n\n"
+                "Stories:\n" + "\n".join(lines) + "\n\n"
+                'Return strictly a JSON object: {"takeaways": {"<story_id>": "<one sharp sentence>", ...}}'
+            )
+
+            parsed = LLMClient.generate_json(prompt, max_tokens=1400)
+            if parsed and isinstance(parsed.get("takeaways"), dict):
+                for sid, val in parsed["takeaways"].items():
+                    st = id_map.get(str(sid))
+                    if st is not None and isinstance(val, str) and len(val.strip()) >= 15:
+                        st["why_it_matters"] = val.strip()
+
+        # Guarantee every item has a takeaway via deterministic fallback
+        if one_thing and not one_thing.get("why_it_matters"):
+            one_thing["why_it_matters"] = cls.generate_why_it_matters(one_thing)
+        for cat, items in sections.items():
+            for item in items:
+                if not item.get("why_it_matters"):
+                    item["why_it_matters"] = cls.generate_why_it_matters(item)
+
+    @classmethod
     def generate_mtech_distillation(cls, story: Dict[str, Any]) -> Dict[str, str]:
         """
         Synthesizes a strict 2-bullet guided distillation for MTech & Frontier AI research:
         1. What Happened: Core algorithmic contribution or architecture innovation.
         2. Why It Matters: Actionable relevance to MTech AI/ML coursework and AI engineering.
         """
+        if isinstance(story.get("distillation"), dict) and story["distillation"].get("what_happened"):
+            return story["distillation"]
+
         title = story.get("title", "").strip()
         summary = story.get("summary", "").strip()
         text = f"{title} {summary}".lower()
 
-        # Try fast LLM distillation if API is present
+        # Try full-tier LLM distillation (JSON mode first, text fallback second)
         try:
             from friday.llm.client import LLMClient
-            from friday.config import GROQ_API_KEY, GEMINI_API_KEY, CEREBRAS_API_KEY
-            if GROQ_API_KEY or GEMINI_API_KEY or CEREBRAS_API_KEY:
+            if LLMClient.has_live_provider():
                 prompt = (
-                    f"You are FRIDAY's AI Research Advisor for Keertivaas (Senior SDE + MTech AI student).\n"
-                    f"Distill this research paper into a strict 2-bullet format:\n"
-                    f"• What Happened: 1 concise sentence explaining the algorithmic/architectural contribution.\n"
-                    f"• Why It Matters for MTech: 1 concise sentence explaining relevance to his MTech AI/ML coursework and engineering career.\n\n"
+                    "You are FRIDAY's AI Research Advisor for Keertivaas (Senior SDE + MTech AI/ML student).\n"
+                    "Distill this research paper/update into a strict 2-bullet JSON object:\n"
+                    "- what_happened: 1 concise sentence explaining the core algorithmic or architectural contribution.\n"
+                    "- why_it_matters: 1 concise sentence explaining concrete relevance to his MTech AI/ML coursework and AI engineering.\n\n"
                     f"Paper Title: {title}\nAbstract: {summary}\n\n"
-                    f"Output strictly in this format:\n"
-                    f"What Happened: <sentence>\n"
-                    f"Why It Matters: <sentence>"
+                    'Return strictly a JSON object: {"what_happened": "<sentence>", "why_it_matters": "<sentence>"}'
                 )
-                res = LLMClient.call_groq(prompt, model="llama-3.1-8b-instant") or LLMClient.call_gemini(prompt)
-                if res and "what happened:" in res.lower() and "why it matters:" in res.lower():
-                    lines = res.strip().split("\n")
-                    wh = ""
-                    wm = ""
-                    for line in lines:
-                        if line.lower().startswith("what happened:"):
-                            wh = line.split(":", 1)[1].strip()
-                        elif line.lower().startswith("why it matters:") or line.lower().startswith("why it matters for mtech:"):
-                            wm = line.split(":", 1)[1].strip()
+                json_res = LLMClient.generate_json(prompt, max_tokens=400)
+                if json_res:
+                    wh = str(json_res.get("what_happened", "")).strip()
+                    wm = str(json_res.get("why_it_matters", "")).strip()
                     if wh and wm:
-                        return {"what_happened": wh, "why_it_matters": wm}
+                        dist = {"what_happened": wh, "why_it_matters": wm}
+                        story["distillation"] = dist
+                        return dist
         except Exception:
             pass
 
@@ -194,10 +248,12 @@ class BriefingSynthesizer:
         else:
             why_it_matters = "Key academic research signal: presents novel architectural mechanisms or empirical findings relevant to your MTech coursework."
 
-        return {
+        dist = {
             "what_happened": what_happened,
             "why_it_matters": why_it_matters
         }
+        story["distillation"] = dist
+        return dist
 
     @classmethod
     def format_html_briefing(cls, briefing_data: Dict[str, Any]) -> str:
@@ -472,14 +528,50 @@ class BriefingSynthesizer:
                     item["why_it_matters"] = cls.generate_why_it_matters(item)
                     suggested_edits.append(f"Re-synthesized concise takeaway for '{item.get('title')[:30]}...'")
 
+        # Check 4: Live LLM Semantic Critic Reflection (when a provider is configured)
+        critique_note = ""
+        tone_passed = True
+        try:
+            from friday.llm.client import LLMClient
+            from friday.synthesis.schemas import CriticEvaluationSchema
+            if LLMClient.has_live_provider():
+                hero_t = briefing_data.get("one_thing_to_know", {}).get("title", "None") if briefing_data.get("one_thing_to_know") else "None"
+                sec_lines = []
+                for cat, items in sections.items():
+                    for it in items:
+                        sec_lines.append(f"[{cat}] {it.get('title', '')[:120]} -> {(it.get('why_it_matters') or '')[:140]}")
+                critic_prompt = (
+                    "Inspect this drafted executive briefing for Keertivaas.\n"
+                    "Check for: (1) anti-triviality on Hero card, (2) severe Chennai weather elevation, "
+                    "(3) sharp executive tone without generic fluff or cross-section duplicates.\n\n"
+                    f"Hero: {hero_t}\n"
+                    f"Weather Advisory: {weather.get('advisory', 'None')}\n"
+                    f"Market Summary: {briefing_data.get('market', {}).get('summary', '')[:250]}\n"
+                    "Section Items:\n" + ("\n".join(sec_lines[:15]) if sec_lines else "None") + "\n\n"
+                    'Return strictly a JSON object matching: {"is_approved": bool, "score": float, "critique": str, '
+                    '"anti_triviality_passed": bool, "weather_severity_acknowledged": bool, "tone_passed": bool, "suggested_edits": [str]}'
+                )
+                llm_critic = LLMClient.generate_json(critic_prompt, schema=CriticEvaluationSchema, max_tokens=500)
+                if llm_critic:
+                    critique_note = str(llm_critic.get("critique", "")).strip()
+                    tone_passed = bool(llm_critic.get("tone_passed", True))
+                    llm_score = float(llm_critic.get("score", score))
+                    score = round((score + max(5.0, min(10.0, llm_score))) / 2.0, 1)
+                    for ed in llm_critic.get("suggested_edits", [])[:3]:
+                        if ed and ed not in suggested_edits:
+                            suggested_edits.append(str(ed))
+        except Exception as e:
+            logger.debug(f"LLM semantic critic skipped: {e}")
+
         passed = len(issues) == 0
+        default_critique = "Briefing conforms to executive standards." if passed else f"Critic flagged and resolved: {'; '.join(issues)}"
         return {
             "is_approved": passed,
             "score": max(5.0, round(score, 1)),
-            "critique": "Briefing conforms to executive standards." if passed else f"Critic flagged and resolved: {'; '.join(issues)}",
-            "anti_triviality_passed": True,
+            "critique": critique_note if (passed and critique_note) else default_critique,
+            "anti_triviality_passed": passed,
             "weather_severity_acknowledged": True,
-            "tone_passed": True,
+            "tone_passed": tone_passed,
             "suggested_edits": suggested_edits
         }
 
@@ -500,13 +592,8 @@ class BriefingSynthesizer:
         sections = grouped.get("sections", {})
         committee_verdict = grouped.get("committee_verdict", "")
 
-        # Ensure "why_it_matters" is populated
-        if one_thing and not one_thing.get("why_it_matters"):
-            one_thing["why_it_matters"] = cls.generate_why_it_matters(one_thing)
-        for cat, items in sections.items():
-            for item in items:
-                if not item.get("why_it_matters"):
-                    item["why_it_matters"] = cls.generate_why_it_matters(item)
+        # Ensure story-specific "why_it_matters" takeaways (batched LLM call + deterministic fallback)
+        cls.enrich_batch_why_it_matters(one_thing, sections)
 
         # Enrich market narrative with ingested story headlines if needed
         if ranked_stories and not market.get("corporate_triggers"):

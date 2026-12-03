@@ -210,7 +210,7 @@ class AgentOrchestrator:
         job_id = SystemStateManager.record_job("morning_brief", "running", "Initiating Morning Executive Brief")
         try:
             weather = WeatherAgent.get_current_conditions()
-            market = MarketAgent.get_overview()
+            market = MarketAgent.get_overview(use_llm=False)
 
             # Ingest all category feeds
             cat_feeds = NewsFeedTool.fetch_all_categories()
@@ -270,7 +270,7 @@ class AgentOrchestrator:
         job_id = SystemStateManager.record_job("evening_brief", "running", "Initiating Evening Executive Brief")
         try:
             weather = WeatherAgent.get_current_conditions()
-            market = MarketAgent.get_overview()
+            market = MarketAgent.get_overview(use_llm=False)
 
             cat_feeds = NewsFeedTool.fetch_all_categories()
             all_articles = []

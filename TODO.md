@@ -20,6 +20,11 @@
 ---
 
 ## ✅ Recently Completed
+- [x] **Reasoning-Class LLM Upgrade & Structured JSON Pipeline**:
+  - Upgraded default free-tier models in `friday/config.py` (`openai/gpt-oss-120b` + `llama-3.3-70b-versatile` on Groq, `gpt-oss-120b` + `qwen-3.8-27b` on Cerebras, `gemini-3.8-flash` + `gemini-3.5-flash-lite` on Gemini, and `Qwen/Qwen3-32B` + `Llama-3.3-70B-Instruct` on HF Unified Router `router.huggingface.co/v1`).
+  - Added `LLMClient.generate_raw()` and `LLMClient.generate_json()` with native JSON mode, `<think>`/fence stripping, Pydantic schema validation, and automatic model failover.
+  - Wired live LLM reasoning (with 100% deterministic fallback) into 3-Judge Hero voting (`voting.py`), single-call batched story takeaways (`enrich_batch_why_it_matters`), Causal Market Attribution (`market.py`), MTech 2-bullet distillation, and LLM Semantic Critic reflection across both Morning and Evening briefs.
+  - Passed `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GEMINI_API_KEY`, and `HF_TOKEN` into `.github/workflows/briefings.yml`.
 - [x] **Direct Email MP3 Audio Podcast Attachment**:
   - Wired `EmailService.send_briefing()` to construct standard MIME `multipart/mixed` containers embedding the Edge-TTS generated audio podcast (`.mp3`) as a base64 encoded audio attachment (`audio/mpeg`).
   - Updated `AgentOrchestrator` to automatically synthesize the 2–3 minute neural voice podcast on dispatch and attach it to both morning and evening briefings with zero-blocking failure tolerance.

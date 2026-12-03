@@ -11,9 +11,9 @@ class MarketAgent:
     """Handles financial market queries, quotes, and macro movements."""
 
     @staticmethod
-    def get_overview(news_headlines: Optional[List[str]] = None) -> Dict[str, Any]:
+    def get_overview(news_headlines: Optional[List[str]] = None, use_llm: bool = True) -> Dict[str, Any]:
         """Returns structured quotes and causal attribution for India, US, and commodities."""
-        return MarketTool.get_market_overview(news_headlines=news_headlines)
+        return MarketTool.get_market_overview(news_headlines=news_headlines, use_llm=use_llm)
 
     @classmethod
     def answer_query(cls, query: str) -> str:

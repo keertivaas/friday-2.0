@@ -27,9 +27,9 @@ FRIDAY is an autonomous, serverless-ready personal intelligence core that runs o
    - **Dual-Channel Checking**: Combines sparse lexical matching (exact entities, word boundaries) with a dense semantic vector space (domain prototypes: `b2b_saas`, `frontier_ai`, `academic_nlp`, `frontend_engineering`, `macro_markets`, `chennai_urgent`, `civic_trivial`). Runs on CPU in `< 0.02ms` with zero paid API calls ($0.00 spend).
    - **Two-Key Handshake**: Synthesis requires both a lexical key (regex word boundaries `\b(saas|crm|erp)\b`) AND a dense semantic key (`b2b_saas` affinity $\ge 0.15$ and rejection of `academic_nlp` $\ge 0.15$). Prevents substrings (`intERPretive` in legal NLP preprints) from triggering false B2B SaaS takeaways.
    - **Hybrid Deduplication & Hero Selection**: Merges paraphrased stories across outlets while preserving distinct events, and balances committee consensus with domain information leverage.
-5. **Ultra-Fast Multi-Provider LLM Client**:
-   - Supports **Groq** (`llama-3.3-70b-versatile` / `llama-3.1-8b-instant`), **Cerebras** (`llama3.1-70b`), **Gemini** (`gemini-2.0-flash`), and **Hugging Face** router.
-   - Resilient built-in heuristic synthesis fallback ensures FRIDAY operates 100% reliably offline or without API keys with $0 spend.
+5. **Ultra-Fast Multi-Provider LLM Client (JSON-Mode + Pydantic Validation)**:
+   - Supports **Groq** (`openai/gpt-oss-120b` → `llama-3.3-70b-versatile` → `llama-3.1-8b-instant`), **Cerebras** (`gpt-oss-120b` → `qwen-3.8-27b`), **Gemini** (`gemini-3.8-flash` → `gemini-3.5-flash-lite`), and **Hugging Face Unified Router** (`Qwen/Qwen3-32B` → `meta-llama/Llama-3.3-70B-Instruct` → `Qwen/Qwen2.5-72B-Instruct`).
+   - Powers live 3-Judge Hero voting, batched story-specific takeaways, Causal Market Attribution, MTech 2-bullet distillation, and semantic Critic reflection via `generate_json()`, with 100% deterministic fallback when offline or without API keys ($0 spend).
 6. **Multi-Modal Output Layer**:
    - **🎙️ Neural Voice Podcast**: Microsoft Edge Neural TTS (`edge-tts`) generates high-fidelity 2-minute MP3 executive podcasts without any API keys.
    - **💬 Interactive Telegram Bot**: Two-way conversational interface supporting `/brief`, `/hero`, `/market`, `/weather`, and freeform natural queries.
@@ -145,6 +145,50 @@ python -m friday.cli ask "What is happening in AI today?"
 # Run complete test suites:
 python -m unittest tests/test_friday.py
 python -m unittest tests/test_phase3.py
+python -m unittest tests/test_hybrid.py
+python -m unittest tests/test_llm_improvements.py
+python -m unittest tests/test_email_audio.py
+```
+
+---
+
+## System Architecture & Reasoning Pipeline
+
+```text
+[ External Webhook (cron-job.org) / CLI / API ]
+                      │
+                      ▼
+[ Ingestion & Telemetry Layer ]
+  ├── NewsFeedTool (RSS + arXiv cs.AI / cs.CL parser)
+  ├── MarketTool (NIFTY, SENSEX, S&P 500, NASDAQ, Gold, Silver)
+  └── WeatherTool (Chennai Open-Meteo telemetry)
+                      │
+                      ▼
+[ Hybrid Relevance & Sparsity Layer ]
+  ├── StoryDeduplicator (Dense + Sparse Two-Key cosine merge)
+  ├── RelevanceRanker (Information Entropy Pruning + Dynamic Attention)
+  └── TopicVotingCommittee (3-Judge LLM + Heuristic Guardrails)
+                      │
+                      ▼
+[ Synthesis, Causal Reasoning & Critic Layer ]
+  ├── CausalAttributionEngine ("Why It Moved" + Corporate Triggers)
+  ├── BriefingSynthesizer (Batched Takeaways + MTech 2-Bullet Distillation)
+  ├── DifferenceEngine (Intraday Delta vs Morning State in friday.db)
+  └── Agentic Critic Loop (Anti-Triviality + Weather + LLM Semantic Audit)
+                      │
+                      ▼
+[ Multi-Tier LLMClient Failover ($0 Free Tier) ]
+  1. Groq (openai/gpt-oss-120b → llama-3.3-70b-versatile → llama-3.1-8b-instant)
+  2. Cerebras (gpt-oss-120b → qwen-3.8-27b)
+  3. Gemini (gemini-3.8-flash → gemini-3.5-flash-lite)
+  4. HF Unified Router (Qwen/Qwen3-32B → Llama-3.3-70B-Instruct → Qwen2.5-72B)
+  5. Deterministic Analytical Fallback (Zero-crash guarantee)
+                      │
+                      ▼
+[ Output Layer ]
+  ├── EmailService (Responsive HTML + Direct MP3 Edge-TTS Attachment)
+  ├── Cyber-HUD Web Dashboard & Telegram Bot
+  └── QLoRA Training Data Exporter (Alpaca / ShareGPT / Unsloth)
 ```
 
 ---

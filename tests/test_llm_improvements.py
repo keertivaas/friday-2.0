@@ -158,6 +158,110 @@ class TestLLMImprovements(unittest.TestCase):
 
         print(f"[OK] QLoRA Exporter verified: Successfully generated multi-task datasets across Alpaca, ShareGPT, and Unsloth formats.")
 
+    def test_05_llm_client_json_extraction_and_schema(self):
+        """Verifies LLMClient.generate_json strips think tags/fences and validates Pydantic schemas."""
+        from unittest.mock import patch
+        from friday.llm.client import LLMClient
+        from friday.synthesis.schemas import CriticEvaluationSchema
+
+        raw_mock = (
+            "<think>Checking anti-triviality and tone...</think>\n"
+            "```json\n"
+            '{"is_approved": true, "score": 9.3, "critique": "Strong executive brief.", '
+            '"anti_triviality_passed": true, "weather_severity_acknowledged": true, '
+            '"tone_passed": true, "suggested_edits": []}\n'
+            "```"
+        )
+        with patch.object(LLMClient, "generate_raw", return_value=raw_mock):
+            validated = LLMClient.generate_json("Evaluate draft", schema=CriticEvaluationSchema)
+            self.assertIsNotNone(validated)
+            self.assertTrue(validated["is_approved"])
+            self.assertEqual(validated["score"], 9.3)
+            self.assertEqual(validated["critique"], "Strong executive brief.")
+
+        print("[OK] LLMClient.generate_json verified: stripped <think>/fences and validated Pydantic schema.")
+
+    def test_06_llm_voting_committee_with_anti_triviality_guardrail(self):
+        """Verifies live LLM 3-Judge Committee blends scores while enforcing civic triviality ceiling."""
+        from unittest.mock import patch
+        from friday.llm.client import LLMClient
+        from friday.relevance.voting import TopicVotingCommittee
+
+        candidates = [
+            {
+                "id": "ai_hero",
+                "title": "Frontier coding agent solves 78% of SWE-bench verified issues",
+                "summary": "Major open-weights reasoning breakthrough for autonomous SWE.",
+                "category": "ai"
+            },
+            {
+                "id": "park_fluff",
+                "title": "City park cleanup and flower show inaugurated",
+                "summary": "Annual heritage walk and park cleanup drive.",
+                "category": "tamil_nadu"
+            }
+        ]
+
+        mock_eval = {
+            "evaluations": {
+                "ai_hero": {"tech": 9.8, "macro": 6.5, "pragmatic": 8.2, "reason": "High SWE leverage"},
+                # Simulate an over-generous LLM giving park fluff high pragmatic score; guardrail must cap it
+                "park_fluff": {"tech": 2.0, "macro": 2.0, "pragmatic": 9.5, "reason": "Local civic"}
+            }
+        }
+        with patch.object(LLMClient, "has_live_provider", return_value=True), \
+             patch.object(LLMClient, "generate_json", return_value=mock_eval):
+            res = TopicVotingCommittee.vote_and_rank(candidates, top_k=2, use_llm=True)
+            self.assertEqual(res["hero_story"]["id"], "ai_hero")
+            park = next(c for c in res["ranked_candidates"] if c["id"] == "park_fluff")
+            self.assertLessEqual(park["voting"]["scores"]["pragmatic"], 3.5)
+
+        print("[OK] LLM 3-Judge Committee verified with anti-triviality guardrail intact.")
+
+    def test_07_batched_why_it_matters_and_llm_critic(self):
+        """Verifies single-call batched takeaways and LLM semantic critic reflection."""
+        from unittest.mock import patch
+        from friday.llm.client import LLMClient
+
+        one_thing = {"id": "s1", "title": "React Compiler 2.0 ships automatic memoization", "summary": "Zero-config optimization", "category": "engineering"}
+        sections = {"india": [{"id": "s2", "title": "RBI keeps repo rate steady at 6.5%", "summary": "Focus on liquidity", "category": "india"}]}
+
+        mock_takeaways = {
+            "takeaways": {
+                "s1": "Eliminates manual useMemo boilerplate across your production React apps with measurable render gains.",
+                "s2": "Steady borrowing benchmarks support domestic equity multiples and predictable retail EMIs."
+            }
+        }
+        with patch.object(LLMClient, "has_live_provider", return_value=True), \
+             patch.object(LLMClient, "generate_json", return_value=mock_takeaways):
+            BriefingSynthesizer.enrich_batch_why_it_matters(one_thing, sections)
+            self.assertIn("useMemo", one_thing["why_it_matters"])
+            self.assertIn("borrowing benchmarks", sections["india"][0]["why_it_matters"])
+
+        mock_critic = {
+            "is_approved": True,
+            "score": 9.6,
+            "critique": "Crisp, domain-grounded executive briefing with zero fluff.",
+            "anti_triviality_passed": True,
+            "weather_severity_acknowledged": True,
+            "tone_passed": True,
+            "suggested_edits": []
+        }
+        draft = {
+            "one_thing_to_know": one_thing,
+            "weather": {"condition": "Clear", "advisory": "Normal commute."},
+            "market": {"summary": "NIFTY steady."},
+            "sections": sections
+        }
+        with patch.object(LLMClient, "has_live_provider", return_value=True), \
+             patch.object(LLMClient, "generate_json", return_value=mock_critic):
+            critic_out = BriefingSynthesizer.run_agentic_critic(draft)
+            self.assertTrue(critic_out["is_approved"])
+            self.assertIn("Crisp", critic_out["critique"])
+            self.assertGreaterEqual(critic_out["score"], 9.5)
+
+        print("[OK] Batched takeaways and LLM semantic critic reflection verified.")
+
 if __name__ == "__main__":
     unittest.main()
 

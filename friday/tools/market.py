@@ -24,7 +24,8 @@ class CausalAttributionEngine:
         commodities: List[Dict[str, Any]],
         india_quotes: List[Dict[str, Any]],
         us_quotes: List[Dict[str, Any]],
-        news_headlines: Optional[List[str]] = None
+        news_headlines: Optional[List[str]] = None,
+        use_llm: bool = True
     ) -> Dict[str, Any]:
         """Synthesizes causal explanations for asset movements using sector correlations and LLM reasoning."""
         headlines = news_headlines or []
@@ -54,8 +55,12 @@ class CausalAttributionEngine:
                 })
 
         # 2. Check for LLM-powered dynamic causal synthesis
-        llm_narrative = cls._try_llm_causal_synthesis(
-            nifty, sp500, gold, silver, mover_ind, mover_us, headlines, corporate_triggers
+        llm_narrative = (
+            cls._try_llm_causal_synthesis(
+                nifty, sp500, gold, silver, mover_ind, mover_us, headlines, corporate_triggers
+            )
+            if use_llm
+            else None
         )
         if llm_narrative:
             narrative_text = llm_narrative
@@ -150,12 +155,10 @@ class CausalAttributionEngine:
         headlines: List[str],
         corporate_triggers: List[Dict[str, Any]]
     ) -> Optional[str]:
-        """Attempts fast LLM causal inference if an API key is available."""
+        """Attempts full-tier LLM causal inference if any live API provider (Groq/Cerebras/Gemini/HF) is available."""
         try:
             from friday.llm.client import LLMClient
-            # Only invoke if at least one API provider has credentials
-            from friday.config import GROQ_API_KEY, GEMINI_API_KEY, CEREBRAS_API_KEY
-            if not (GROQ_API_KEY or GEMINI_API_KEY or CEREBRAS_API_KEY):
+            if not LLMClient.has_live_provider():
                 return None
 
             data_points = []
@@ -170,19 +173,42 @@ class CausalAttributionEngine:
             if mover_us:
                 data_points.append(f"Top US Mover: {mover_us['name']} ({mover_us.get('pct_change'):+.2f}%)")
 
+            if not data_points:
+                return None
+
+            # Prioritize macro/market/corporate headlines over unrelated categories
+            market_kws = (
+                "nifty", "sensex", "rbi", "fed", "rate", "inflation", "yield", "gold", "silver",
+                "fii", "dii", "rupee", "dollar", "tariff", "crude", "oil", "earnings", "profit",
+                "revenue", "nasdaq", "s&p", "nvidia", "tcs", "infosys", "reliance", "hdfc", "market", "stock"
+            )
+            relevant_hls = [h for h in headlines if any(k in h.lower() for k in market_kws)]
+            selected_hls = relevant_hls[:8] if relevant_hls else headlines[:5]
+            hl_str = "\n".join(f"- {h}" for h in selected_hls) if selected_hls else "No direct macro headlines passed."
+
+            trig_str = "; ".join(f"{ct['ticker']}: {ct['headline']}" for ct in corporate_triggers[:3]) if corporate_triggers else "None"
             data_str = " | ".join(data_points)
-            hl_str = " \n".join(headlines[:5]) if headlines else "No direct macro headlines passed."
 
             prompt = (
-                f"You are FRIDAY's Senior Equity & Macro Strategist. Synthesize a 2-3 sentence causal explanation ('Why It Moved') for Keertivaas. "
-                f"Explain the primary macro drivers (Fed/RBI rates, yields, FII flows, geopolitical safe haven, tech capex). No ticker spam.\n\n"
-                f"Market Data: {data_str}\n\nRecent News:\n{hl_str}\n\n"
-                f"Provide strictly the 2-3 sentence analytical summary:"
+                "You are FRIDAY's Senior Equity & Macro Strategist. Synthesize a sharp, factual 2-3 sentence causal explanation "
+                "('Why It Moved') for Keertivaas.\n"
+                "Rules:\n"
+                "1. Ground every price/percentage strictly in the Market Data below — never invent numbers.\n"
+                "2. Connect moves to concrete macro or headline catalysts (Fed/RBI rates, Treasury yields, FII/DII flows, IT spend, safe-haven demand, tech capex).\n"
+                "3. Avoid ticker spam and generic filler.\n\n"
+                f"Market Data: {data_str}\n"
+                f"Corporate Triggers: {trig_str}\n"
+                f"Relevant Headlines:\n{hl_str}\n\n"
+                'Return strictly a JSON object: {"narrative": "<2-3 sentence causal summary>"}'
             )
 
-            response = LLMClient.call_groq(prompt, model="llama-3.1-8b-instant") or LLMClient.call_gemini(prompt)
-            if response and len(response.strip()) > 40:
-                return response.strip()
+            json_res = LLMClient.generate_json(prompt, max_tokens=450)
+            if json_res and isinstance(json_res.get("narrative"), str) and len(json_res["narrative"].strip()) > 40:
+                return json_res["narrative"].strip()
+
+            raw_res = LLMClient.generate_raw(prompt, max_tokens=450)
+            if raw_res and len(raw_res.strip()) > 40:
+                return raw_res.strip()
         except Exception as e:
             logger.debug(f"LLM causal synthesis skipped: {e}")
         return None
@@ -239,7 +265,8 @@ class MarketTool:
         india_list: Optional[List[Dict[str, str]]] = None,
         us_list: Optional[List[Dict[str, str]]] = None,
         commodities_list: Optional[List[Dict[str, str]]] = None,
-        news_headlines: Optional[List[str]] = None
+        news_headlines: Optional[List[str]] = None,
+        use_llm: bool = True
     ) -> Dict[str, Any]:
         """Fetches comprehensive overview of India, US watchlist items, plus Gold & Silver with Causal Attribution."""
         india_targets = india_list or WATCHLIST_INDIA
@@ -269,7 +296,8 @@ class MarketTool:
             commodities=commodities_quotes,
             india_quotes=india_quotes,
             us_quotes=us_quotes,
-            news_headlines=news_headlines
+            news_headlines=news_headlines,
+            use_llm=use_llm
         )
 
         market_summary = causal_res.get("narrative", "Market quotes nominal.")
