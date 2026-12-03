@@ -468,13 +468,18 @@ class BriefingSynthesizer:
 
                 <!-- Footer -->
                 <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 16px; margin-top: 28px; text-align: center; font-size: 11px; color: #64748b;">
-                    FRIDAY 2.0 • Curated for Keertivaas • All timings in IST
+                    FRIDAY 2.0 • Curated for Keertivaas • Brain: {briefing_data.get('llm_engine') or cls._get_active_brain_label()} • All timings in IST
                 </div>
             </div>
         </body>
         </html>
         """
         return html
+
+    @staticmethod
+    def _get_active_brain_label() -> str:
+        from friday.llm.client import LLMClient
+        return LLMClient.get_run_brain_label()
 
     @classmethod
     def run_agentic_critic(cls, briefing_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -583,6 +588,9 @@ class BriefingSynthesizer:
         ranked_stories: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
         """Assembles the 10:00 AM IST Morning Briefing with Agentic Critic loop."""
+        from friday.llm.client import LLMClient
+        LLMClient.reset_run_telemetry()
+
         date_str = get_ist_now().strftime("%Y-%m-%d")
         briefing_id = f"morning_{date_str}"
 
@@ -633,4 +641,5 @@ class BriefingSynthesizer:
         briefing_data["critic_evaluation"] = critic_eval
 
         briefing_data["html_content"] = cls.format_html_briefing(briefing_data)
+        briefing_data["llm_engine"] = LLMClient.get_run_brain_label()
         return briefing_data

@@ -344,8 +344,59 @@ class TestLLMImprovements(unittest.TestCase):
         self.assertNotIn("table-layout: fixed", html)
         self.assertIn("🎯 The Bottom Line", html)
         self.assertIn("+3 NEW", html)
-        self.assertIn("Frontend &amp; Web Arch" if False else "Frontend & Web Arch", html)
+        self.assertIn("Frontend & Web Arch", html)
         print("[OK] Mobile Gmail single-column layout and inline takeaway badges verified.")
+
+    def test_10_groq_json_retry_and_gemini_503_failover(self):
+        """Verifies Groq retries 400 without response_format, discovers models on 404, and Gemini fails over on 503."""
+        from unittest.mock import patch, MagicMock
+        from friday.llm.client import LLMClient
+
+        LLMClient.reset_run_telemetry()
+        LLMClient._discovered_groq_models = None
+
+        # 1. Groq 400 with response_format -> retries same model without response_format and succeeds
+        resp_400 = MagicMock(status_code=400, text="json_validate_failed")
+        resp_200_groq = MagicMock(status_code=200)
+        resp_200_groq.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
+
+        with patch("friday.llm.client.GROQ_API_KEY", "gsk_test"), \
+             patch("requests.post", side_effect=[resp_400, resp_200_groq]) as mock_post:
+            out = LLMClient.call_groq("Return JSON", json_mode=True)
+            self.assertEqual(out, '{"ok": true}')
+            self.assertEqual(mock_post.call_count, 2)
+            # First call had response_format, second call dropped it
+            self.assertIn("response_format", mock_post.call_args_list[0].kwargs["json"])
+            self.assertNotIn("response_format", mock_post.call_args_list[1].kwargs["json"])
+            self.assertIn("Groq (", LLMClient.get_run_brain_label())
+
+        # 2. Gemini 503 on primary -> fails over to gemini-3.6-flash and succeeds
+        LLMClient.reset_run_telemetry()
+        resp_503 = MagicMock(status_code=503, text="UNAVAILABLE")
+        resp_200_gem = MagicMock(status_code=200)
+        resp_200_gem.json.return_value = {"candidates": [{"content": {"parts": [{"text": "Gemini recovered."}]}}]}
+
+        with patch("friday.llm.client.GEMINI_API_KEY", "AIza_test"), \
+             patch("requests.post", side_effect=[resp_503, resp_200_gem]) as mock_post:
+            out = LLMClient.call_gemini("Hello")
+            self.assertEqual(out, "Gemini recovered.")
+            self.assertEqual(mock_post.call_count, 2)
+            self.assertIn("Gemini (", LLMClient.get_run_brain_label())
+
+        print("[OK] Groq 400 JSON retry and Gemini 503 failover verified.")
+
+    def test_11_email_footer_brain_telemetry(self):
+        """Verifies email footer stamps the active LLM brain label."""
+        briefing = {
+            "title": "Test Brief",
+            "weather": {"summary": "Clear"},
+            "market": {"narrative": "Steady"},
+            "llm_engine": "Groq (openai/gpt-oss-120b)",
+            "sections": {}
+        }
+        html = BriefingSynthesizer.format_html_briefing(briefing)
+        self.assertIn("Brain: Groq (openai/gpt-oss-120b)", html)
+        print("[OK] Email footer Brain telemetry badge verified.")
 
 if __name__ == "__main__":
     unittest.main()

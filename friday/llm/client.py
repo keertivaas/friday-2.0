@@ -24,6 +24,34 @@ logger = logging.getLogger(__name__)
 class LLMClient:
     """Manages inference requests across multiple high-speed and open providers."""
 
+    last_provider_used: str = "CPU Hybrid Fallback"
+    run_providers: List[str] = []
+    _discovered_groq_models: Optional[List[str]] = None
+
+    @classmethod
+    def reset_run_telemetry(cls) -> None:
+        """Resets per-briefing provider telemetry."""
+        cls.last_provider_used = "CPU Hybrid Fallback"
+        cls.run_providers = []
+
+    @classmethod
+    def _record_success(cls, provider: str, model: str) -> None:
+        """Records which provider/model served the live LLM request."""
+        label = f"{provider} ({model})"
+        cls.last_provider_used = label
+        if label not in cls.run_providers:
+            cls.run_providers.append(label)
+        print(f"[LLM] Served via {label}")
+
+    @classmethod
+    def get_run_brain_label(cls) -> str:
+        """Returns a compact summary of the live LLM brain(s) used in the current run."""
+        if not cls.run_providers:
+            return "CPU Hybrid Fallback"
+        if len(cls.run_providers) == 1:
+            return cls.run_providers[0]
+        return " + ".join(cls.run_providers[:2])
+
     @classmethod
     def has_live_provider(cls) -> bool:
         """Returns True if at least one live LLM provider credential is configured."""
@@ -35,20 +63,55 @@ class LLMClient:
         )
 
     @classmethod
+    def _discover_groq_text_models(cls, api_key: str) -> List[str]:
+        """Queries Groq /v1/models once to discover active text chat models on the account."""
+        if cls._discovered_groq_models is not None:
+            return cls._discovered_groq_models
+        discovered: List[str] = []
+        try:
+            res = requests.get(
+                "https://api.groq.com/openai/v1/models",
+                headers={"Authorization": f"Bearer {api_key}"},
+                timeout=8
+            )
+            if res.status_code == 200:
+                skip_terms = ("whisper", "tts", "guard", "safeguard", "playai", "distil-whisper")
+                for m in res.json().get("data", []):
+                    mid = str(m.get("id", ""))
+                    if mid and not any(st in mid.lower() for st in skip_terms):
+                        discovered.append(mid)
+        except Exception as e:
+            logger.debug(f"Groq model discovery failed: {e}")
+        cls._discovered_groq_models = discovered
+        return discovered
+
+    @classmethod
     def call_groq(
         cls,
         prompt: str,
         system_prompt: str = SYSTEM_PROMPT,
         model: Optional[str] = None,
         json_mode: bool = False,
-        max_tokens: int = 1024
+        max_tokens: int = 1024,
+        _tried_models: Optional[set] = None,
+        _retried_no_json_fmt: bool = False
     ) -> Optional[str]:
-        """Calls Groq Cloud API with automatic model failover (120B -> 70B -> 8B)."""
+        """Calls Groq Cloud API with JSON-retry, model failover, and live model auto-discovery."""
         api_key = GROQ_API_KEY or os.getenv("GROQ_API_KEY", "")
         if not api_key:
             return None
 
+        tried = set(_tried_models or set())
         target_model = model or GROQ_MODEL
+        tried.add(target_model)
+
+        effective_sys = system_prompt
+        if json_mode and "json" not in effective_sys.lower():
+            effective_sys = f"{effective_sys.rstrip()}\nAlways respond with valid JSON."
+
+        # Reasoning models (e.g. gpt-oss-120b) count thinking tokens toward max_tokens
+        effective_max_tokens = max(max_tokens, 1600) if "gpt-oss" in target_model else max_tokens
+
         url = "https://api.groq.com/openai/v1/chat/completions"
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -57,32 +120,43 @@ class LLMClient:
         payload: Dict[str, Any] = {
             "model": target_model,
             "messages": [
-                {"role": "system", "content": system_prompt},
+                {"role": "system", "content": effective_sys},
                 {"role": "user", "content": prompt}
             ],
             "temperature": 0.2 if json_mode else 0.3,
-            "max_tokens": max_tokens
+            "max_tokens": effective_max_tokens
         }
-        if json_mode:
+        if json_mode and not _retried_no_json_fmt:
             payload["response_format"] = {"type": "json_object"}
 
         try:
-            res = requests.post(url, headers=headers, json=payload, timeout=15)
+            res = requests.post(url, headers=headers, json=payload, timeout=18)
             if res.status_code == 200:
                 data = res.json()
                 choices = data.get("choices", [])
                 if choices:
-                    return choices[0].get("message", {}).get("content", "").strip()
-            elif res.status_code in (400, 404, 429):
-                next_model = None
-                if target_model == GROQ_MODEL:
-                    next_model = GROQ_FALLBACK_MODEL
-                elif target_model == GROQ_FALLBACK_MODEL:
-                    next_model = GROQ_FAST_MODEL
-                if next_model and next_model != target_model:
+                    content = (choices[0].get("message", {}).get("content") or "").strip()
+                    if content:
+                        cls._record_success("Groq", target_model)
+                        return content
+            elif res.status_code == 400 and json_mode and not _retried_no_json_fmt:
+                logger.warning(f"Groq 400 with response_format on {target_model}, retrying without strict response_format")
+                return cls.call_groq(
+                    prompt, system_prompt, model=target_model, json_mode=True,
+                    max_tokens=max_tokens, _tried_models=tried, _retried_no_json_fmt=True
+                )
+            elif res.status_code in (400, 404, 429, 500, 502, 503):
+                candidate_chain = [GROQ_MODEL, GROQ_FALLBACK_MODEL, GROQ_FAST_MODEL]
+                if res.status_code == 404:
+                    for dm in cls._discover_groq_text_models(api_key):
+                        if dm not in candidate_chain:
+                            candidate_chain.append(dm)
+                next_model = next((m for m in candidate_chain if m and m not in tried), None)
+                if next_model:
                     logger.warning(f"Groq status {res.status_code} on {target_model}, retrying with {next_model}")
                     return cls.call_groq(
-                        prompt, system_prompt, model=next_model, json_mode=json_mode, max_tokens=max_tokens
+                        prompt, system_prompt, model=next_model, json_mode=json_mode,
+                        max_tokens=max_tokens, _tried_models=tried, _retried_no_json_fmt=False
                     )
                 logger.warning(f"Groq API returned status {res.status_code}: {res.text[:200]}")
             else:
@@ -129,8 +203,11 @@ class LLMClient:
                 data = res.json()
                 choices = data.get("choices", [])
                 if choices:
-                    return choices[0].get("message", {}).get("content", "").strip()
-            elif res.status_code in (400, 404, 429) and target_model != CEREBRAS_FALLBACK_MODEL:
+                    content = (choices[0].get("message", {}).get("content") or "").strip()
+                    if content:
+                        cls._record_success("Cerebras", target_model)
+                        return content
+            elif res.status_code in (400, 404, 429, 500, 502, 503) and target_model != CEREBRAS_FALLBACK_MODEL:
                 logger.warning(f"Cerebras status {res.status_code} on {target_model}, retrying with {CEREBRAS_FALLBACK_MODEL}")
                 return cls.call_cerebras(
                     prompt, system_prompt, model=CEREBRAS_FALLBACK_MODEL, json_mode=json_mode, max_tokens=max_tokens
@@ -148,14 +225,18 @@ class LLMClient:
         system_prompt: str = SYSTEM_PROMPT,
         model: Optional[str] = None,
         json_mode: bool = False,
-        max_tokens: int = 1024
+        max_tokens: int = 1024,
+        _tried_models: Optional[set] = None
     ) -> Optional[str]:
-        """Calls Google Gemini API via v1beta REST endpoint with automatic fallback."""
+        """Calls Google Gemini API via v1beta REST endpoint with automatic 503/429/404 failover."""
         api_key = GEMINI_API_KEY or os.getenv("GEMINI_API_KEY", "")
         if not api_key:
             return None
 
+        tried = set(_tried_models or set())
         target_model = model or GEMINI_MODEL
+        tried.add(target_model)
+
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={api_key}"
         headers = {"Content-Type": "application/json"}
         gen_config: Dict[str, Any] = {
@@ -182,12 +263,20 @@ class LLMClient:
                 if candidates:
                     parts = candidates[0].get("content", {}).get("parts", [])
                     if parts:
-                        return parts[0].get("text", "").strip()
-            elif res.status_code in (400, 404, 429) and target_model != GEMINI_FALLBACK_MODEL:
-                logger.warning(f"Gemini status {res.status_code} on {target_model}, retrying with {GEMINI_FALLBACK_MODEL}")
-                return cls.call_gemini(
-                    prompt, system_prompt, model=GEMINI_FALLBACK_MODEL, json_mode=json_mode, max_tokens=max_tokens
-                )
+                        content = (parts[0].get("text") or "").strip()
+                        if content:
+                            cls._record_success("Gemini", target_model)
+                            return content
+            elif res.status_code in (400, 404, 429, 500, 502, 503):
+                gemini_chain = [GEMINI_MODEL, "gemini-3.6-flash", GEMINI_FALLBACK_MODEL, "gemini-2.5-flash"]
+                next_model = next((m for m in gemini_chain if m and m not in tried), None)
+                if next_model:
+                    logger.warning(f"Gemini status {res.status_code} on {target_model}, retrying with {next_model}")
+                    return cls.call_gemini(
+                        prompt, system_prompt, model=next_model, json_mode=json_mode,
+                        max_tokens=max_tokens, _tried_models=tried
+                    )
+                logger.warning(f"Gemini API returned status {res.status_code}: {res.text[:200]}")
             else:
                 logger.warning(f"Gemini API returned status {res.status_code}: {res.text[:200]}")
         except Exception as e:
@@ -225,7 +314,6 @@ class LLMClient:
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
 
-        # Attempt 1: Unified Hugging Face Router endpoint
         for chat_url in (
             "https://router.huggingface.co/v1/chat/completions",
             "https://router.huggingface.co/hf-inference/v1/chat/completions"
@@ -236,20 +324,23 @@ class LLMClient:
                     data = res.json()
                     choices = data.get("choices", [])
                     if choices:
-                        content = choices[0].get("message", {}).get("content", "").strip()
+                        content = (choices[0].get("message", {}).get("content") or "").strip()
                         if content:
+                            cls._record_success("HF Router", model)
                             return content
                 elif res.status_code == 400 and json_mode:
-                    # Some HF providers reject response_format; retry without it
                     retry_payload = dict(payload)
                     retry_payload.pop("response_format", None)
                     res2 = requests.post(chat_url, headers=headers, json=retry_payload, timeout=18)
                     if res2.status_code == 200:
                         choices = res2.json().get("choices", [])
                         if choices:
-                            content = choices[0].get("message", {}).get("content", "").strip()
+                            content = (choices[0].get("message", {}).get("content") or "").strip()
                             if content:
+                                cls._record_success("HF Router", model)
                                 return content
+                else:
+                    logger.warning(f"HF Router ({chat_url}) status {res.status_code} on {model}: {res.text[:160]}")
             except Exception as e:
                 logger.debug(f"HF Router ({chat_url}) failed on {model}: {e}")
 

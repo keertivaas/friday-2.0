@@ -94,6 +94,9 @@ class DifferenceEngine:
         ranked_stories: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
         """Synthesizes the Evening Briefing emphasizing difference detection."""
+        from friday.llm.client import LLMClient
+        LLMClient.reset_run_telemetry()
+
         date_str = get_ist_now().strftime("%Y-%m-%d")
         briefing_id = f"evening_{date_str}"
 
@@ -152,5 +155,6 @@ class DifferenceEngine:
 
         # Render HTML
         briefing_data["html_content"] = BriefingSynthesizer.format_html_briefing(briefing_data)
+        briefing_data["llm_engine"] = LLMClient.get_run_brain_label()
 
         return briefing_data
